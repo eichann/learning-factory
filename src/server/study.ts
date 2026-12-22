@@ -116,6 +116,12 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
     const plan = fit(minutes - used, waiting);
     return {
       now,
+      // 資格の切り替え用（絞り込みに関係なく全部）
+      courses: load().books.map((b) => ({
+        id: b.id,
+        title: b.title,
+        exams: b.exams.length,
+      })),
       examMonth: books[0]?.examMonth ?? "",
       minutes,
       used,
@@ -321,6 +327,17 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
           chapter: c.id,
           title: c.title,
           goal: goal ? { id: goal.id, title: goal.title } : null,
+          // 本文の差し込み（::quiz・::figure）用。正答と解説は渡さない
+          quizzes: c.questions.map((q) => ({
+            id: q.id,
+            goal: q.goal,
+            prompt: q.prompt,
+            choices: q.choices.map(({ id, label }) => ({ id, label })),
+          })),
+          figures: c.media
+            .filter((m) => m.kind === "figure")
+            .map((m) => m.path),
+          videos: c.media.filter((m) => m.kind === "video").map((m) => m.path),
           markdown: goal
             ? c.sections
                 .filter((s) => goal.sections.includes(s.title))

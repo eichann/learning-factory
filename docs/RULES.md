@@ -29,4 +29,4 @@
 | R8 | 例外は理由・期限・承認つき | 「決まり R8…」 |  |
 | R9 | 決まりは必ずどれかの守りに結びつける（この表） | 「決まり R9…」 |  |
 | R10 | 全体の点検を20コミットごとにする | コミット前の見張り（.githooks/pre-commit）が知らせ、30を超えると止める | 点検の結果は inbox のメモに残し、git tag audit-YYYYMMDD を打つ |
-| R11 | 見た目の値はトークン（design/tokens.json）からだけ使い、文字の読みやすさ（AA）と押せる大きさ（44px）を守る | 「src/styles の CSS は design/tokens.json から作った通り…」<br>「文字と背景の組はすべて決めた比以上…」<br>「部品とカタログに色・寸法の生の値がない…」<br>npm run design:check（はみ出し・44px・文字200%。ブラウザで確かめる） |  |
+| R11 | 見た目の値はトークン（design/tokens.json）からだけ使い、文字の読みやすさ（AA）と押せる大きさ（44px）を守る | 「src/styles の CSS は design/tokens.json から作った通り…」<br>「文字と背景の組はすべて決めた比以上…」<br>「部品とカタログと学習の画面に色・寸法の生の値がない…」<br>npm run design:check（はみ出し・44px・文字200%。ブラウザで確かめる） |  |
