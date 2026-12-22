@@ -11,6 +11,7 @@ docs/*
 !docs/MATERIALS.md
 !docs/ARCHITECTURE.md
 !docs/RULES.md
+!docs/DESIGN_SYSTEM.md
 STATUS.md
 IMPLEMENTATION_PLAN.md
 .claude/worktrees/

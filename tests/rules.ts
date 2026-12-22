@@ -131,8 +131,12 @@ export const rules: Rule[] = [
   },
   {
     id: "R11",
-    rule: "見た目の値はトークンからだけ使う（デザインシステム）",
-    guards: [],
-    manual: "デザインシステムの係が lint を入れる（作業中）",
+    rule: "見た目の値はトークン（design/tokens.json）からだけ使い、文字の読みやすさ（AA）と押せる大きさ（44px）を守る",
+    guards: [
+      "src/styles の CSS は design/tokens.json から作った通り",
+      "文字と背景の組はすべて決めた比以上",
+      "部品とカタログに色・寸法の生の値がない",
+    ],
+    also: "npm run design:check（はみ出し・44px・文字200%。ブラウザで確かめる）",
   },
 ];

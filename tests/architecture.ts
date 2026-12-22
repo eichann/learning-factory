@@ -50,6 +50,12 @@ export const contexts = {
     uses: ["kernel", "db", "study"],
   },
   access: { name: "本人の確認", files: ["server/access.ts"], uses: ["kernel"] },
+  // 画面の部品（デザインシステム）。見た目だけを持ち、データの取り方や業務の決まりを知らない
+  ui: {
+    name: "画面の部品（デザインシステム）",
+    files: ["components/", "lib/", "hooks/"],
+    uses: [],
+  },
   // 画面と API の入口。コンテキストを組み合わせる側（ここから下へだけ頼る）
   app: { name: "画面とAPIの入口", files: ["app/"], uses: ["*"] },
 } as const;

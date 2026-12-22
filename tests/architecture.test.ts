@@ -93,6 +93,10 @@ export function tablesIn(src: string) {
 const ownerOf = (t: string) =>
   tables[t] ?? (t.startsWith("content_") ? tables["content_*"] : undefined);
 
+/** import・export の行を除く（import * as React や { Tabs as T } は型の決めつけではない） */
+const withoutImports = (c: string) =>
+  c.replace(/^(import|export)\s[^;]*?from\s+"[^"]+";?/gms, "");
+
 // ---- 基準の表（減るだけ）と例外 -------------------------------------------------
 
 type Baseline = Record<string, number>;
@@ -115,7 +119,10 @@ function baseOf(): Baseline | null {
 const counts: Baseline = {
   // as での型の決めつけ（as const を除く）。値の確かめを通らずに型を作る道になる
   as: [...code.values()].reduce(
-    (s, c) => s + [...c.matchAll(/\bas (?!const\b)[A-Z][\w<>[\]|, ]*/g)].length,
+    (s, c) =>
+      s +
+      [...withoutImports(c).matchAll(/\bas (?!const\b)[A-Z][\w<>[\]|, ]*/g)]
+        .length,
     0,
   ),
   // ブラウザの確認・知らせの窓。画面が止まり、スマホで使いにくい
