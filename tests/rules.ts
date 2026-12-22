@@ -135,7 +135,7 @@ export const rules: Rule[] = [
     guards: [
       "src/styles の CSS は design/tokens.json から作った通り",
       "文字と背景の組はすべて決めた比以上",
-      "部品とカタログに色・寸法の生の値がない",
+      "部品とカタログと学習の画面に色・寸法の生の値がない",
     ],
     also: "npm run design:check（はみ出し・44px・文字200%。ブラウザで確かめる）",
   },

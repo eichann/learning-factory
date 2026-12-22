@@ -19,7 +19,8 @@
     "rules": "tsx scripts/rules.ts",
     "guard": "tsx --test tests/architecture.test.ts",
     "tokens": "tsx scripts/tokens.ts",
-    "design:check": "tsx tests/design-browser.ts"
+    "design:check": "tsx tests/design-browser.ts",
+    "ui:check": "tsx tests/ui-browser.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.304",
