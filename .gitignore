@@ -10,6 +10,7 @@ docs/*
 !docs/CONTRACT.md
 !docs/MATERIALS.md
 !docs/ARCHITECTURE.md
+!docs/DESIGN_SYSTEM.md
 STATUS.md
 IMPLEMENTATION_PLAN.md
 .claude/worktrees/

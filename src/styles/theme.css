@@ -1,0 +1,79 @@
+/* 自動生成: design/tokens.json → npm run tokens。手で直さない。 */
+/* ② 意味の名前。部品はここ（とその橋）だけを使う。 */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --lf-bg: var(--p-color-neutral-25);
+  --lf-surface: var(--p-color-neutral-0);
+  --lf-surface-muted: var(--p-color-neutral-50);
+  --lf-ink: var(--p-color-neutral-900);
+  --lf-ink-muted: var(--p-color-neutral-600);
+  --lf-line: var(--p-color-neutral-200);
+  --lf-line-strong: var(--p-color-neutral-500);
+  --lf-primary: var(--p-color-green-700);
+  --lf-primary-hover: var(--p-color-green-800);
+  --lf-on-primary: var(--p-color-neutral-0);
+  --lf-primary-soft: var(--p-color-green-100);
+  --lf-on-primary-soft: var(--p-color-green-800);
+  --lf-accent: var(--p-color-amber-400);
+  --lf-on-accent: var(--p-color-amber-900);
+  --lf-accent-soft: var(--p-color-amber-100);
+  --lf-on-accent-soft: var(--p-color-amber-800);
+  --lf-success: var(--p-color-green-700);
+  --lf-success-soft: var(--p-color-green-100);
+  --lf-on-success-soft: var(--p-color-green-800);
+  --lf-danger: var(--p-color-red-600);
+  --lf-danger-hover: var(--p-color-red-700);
+  --lf-on-danger: var(--p-color-neutral-0);
+  --lf-danger-soft: var(--p-color-red-50);
+  --lf-on-danger-soft: var(--p-color-red-700);
+  --lf-info-soft: var(--p-color-blue-50);
+  --lf-on-info-soft: var(--p-color-blue-700);
+  --lf-focus: var(--p-color-green-500);
+  --lf-overlay: #0f191680;
+  --lf-code-bg: var(--p-color-neutral-900);
+  --lf-code-ink: var(--p-color-neutral-100);
+  --lf-heat-0: var(--p-color-neutral-100);
+  --lf-heat-1: var(--p-color-green-200);
+  --lf-heat-2: var(--p-color-green-300);
+  --lf-heat-3: var(--p-color-green-500);
+  --lf-heat-4: var(--p-color-green-700);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --lf-bg: var(--p-color-neutral-975);
+  --lf-surface: var(--p-color-neutral-950);
+  --lf-surface-muted: var(--p-color-neutral-925);
+  --lf-ink: var(--p-color-neutral-100);
+  --lf-ink-muted: var(--p-color-neutral-400);
+  --lf-line: var(--p-color-neutral-800);
+  --lf-line-strong: var(--p-color-neutral-500);
+  --lf-primary: var(--p-color-green-300);
+  --lf-primary-hover: var(--p-color-green-200);
+  --lf-on-primary: var(--p-color-green-950);
+  --lf-primary-soft: var(--p-color-green-900);
+  --lf-on-primary-soft: var(--p-color-green-200);
+  --lf-accent: var(--p-color-amber-400);
+  --lf-on-accent: var(--p-color-amber-900);
+  --lf-accent-soft: var(--p-color-amber-900);
+  --lf-on-accent-soft: var(--p-color-amber-200);
+  --lf-success: var(--p-color-green-300);
+  --lf-success-soft: var(--p-color-green-900);
+  --lf-on-success-soft: var(--p-color-green-200);
+  --lf-danger: var(--p-color-red-300);
+  --lf-danger-hover: var(--p-color-red-100);
+  --lf-on-danger: var(--p-color-red-900);
+  --lf-danger-soft: var(--p-color-red-900);
+  --lf-on-danger-soft: var(--p-color-red-100);
+  --lf-info-soft: var(--p-color-blue-900);
+  --lf-on-info-soft: var(--p-color-blue-100);
+  --lf-focus: var(--p-color-green-400);
+  --lf-overlay: #000000a6;
+  --lf-code-bg: var(--p-color-neutral-850);
+  --lf-code-ink: var(--p-color-neutral-100);
+  --lf-heat-0: var(--p-color-neutral-850);
+  --lf-heat-1: var(--p-color-green-900);
+  --lf-heat-2: var(--p-color-green-700);
+  --lf-heat-3: var(--p-color-green-500);
+  --lf-heat-4: var(--p-color-green-300);
+}

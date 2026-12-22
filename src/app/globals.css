@@ -1,0 +1,32 @@
+/* 全体の入口。トークンは src/styles（自動生成）から。部品の見た目は Tailwind の意味の名前で書く。 */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../styles/primitives.css";
+@import "../styles/theme.css";
+@import "../styles/tailwind-bridge.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  /* スマホで入力欄を押しても拡大されないよう、16px 未満にしない */
+  input,
+  textarea,
+  select {
+    font-size: max(var(--text-base), 1em);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
