@@ -1,0 +1,14 @@
+node_modules/
+.next/
+data/
+.env*
+*.tsbuildinfo
+tmp/
+.DS_Store
+# 企画・設計の検討（手元だけ。コードが名指しする決まり CONTRACT・MATERIALS・ARCHITECTURE は入れる）
+docs/*
+!docs/CONTRACT.md
+!docs/MATERIALS.md
+!docs/ARCHITECTURE.md
+STATUS.md
+IMPLEMENTATION_PLAN.md
