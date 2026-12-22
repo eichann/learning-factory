@@ -292,3 +292,10 @@ test("学習の出題は資格ごとに分けられ、診断の残りは全体�
   assert.equal(s.next("diagnosis", Date.now(), undefined, "nothing"), null);
   assert.equal(s.home(Date.now(), "nothing").chapters.length, 0);
 });
+
+test("I8 差し込みは行の頭だけを読み、コードの中の :: は差し込みにしない", async () => {
+  const { embeds, segments } = await import("../src/domain/embeds");
+  const md = "前\n\n::quiz[a-1]\n\n```\n::quiz[not-me]\n```\n::video[v]{10 20}\n文 ::figure[x] の途中\n::unknown[z]";
+  assert.deepEqual(embeds(md).map((e) => [e.kind, e.name, e.options]), [["quiz", "a-1", ""], ["video", "v", "10 20"], ["unknown", "z", ""]]);
+  assert.deepEqual(segments(md).map((s) => (s.type === "embed" ? s.kind + ":" + s.name : "md")), ["md", "quiz:a-1", "md", "video:v", "md"]);
+});

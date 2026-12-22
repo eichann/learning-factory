@@ -6,7 +6,7 @@ export const contexts = {
   // どこからでも使ってよい共有の核。業務の決まりの値と、共通の部品だけ
   kernel: {
     name: "共有の核",
-    files: ["domain/values.ts", "domain/question.ts"],
+    files: ["domain/values.ts", "domain/question.ts", "domain/embeds.ts"],
     uses: [],
   },
   // DB を開く口。表を作る係を呼び集める（古い表をまだ自分でも作っている。基準の表 sharedTables で減らす）

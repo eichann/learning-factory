@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Notice } from "../../domain/question";
+import { embeds } from "../../domain/embeds";
 import type { Database } from "../database";
 import { readMaterials, type Materials } from "../materials";
 
@@ -85,8 +86,7 @@ function plan(book: Book, problems: string[]) {
       files.some((f) => f.node === c.id && f.path === path);
     for (const m of c.markdown.matchAll(/\]\((figures\/[^)]+)\)/g))
       if (!has(m[1])) wrong(where, `本文の図「${m[1]}」がありません。`);
-    for (const m of c.markdown.matchAll(/^::(\w+)(?:\[([^\]]*)\])?/gm)) {
-      const [, kind, name = ""] = m;
+    for (const { kind, name } of embeds(c.markdown)) {
       if (kind === "quiz") {
         if (!questionIds.has(name))
           wrong(
