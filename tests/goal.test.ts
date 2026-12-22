@@ -7,6 +7,15 @@ import { choose, fit, judge } from "../src/domain/goal";
 import { database } from "../src/server/database";
 import { figure, readMaterials } from "../src/server/materials";
 import { openStudy } from "../src/server/study";
+import { register } from "../src/server/content/register";
+import { library } from "../src/server/content/read";
+
+/** 教材を登録し、公開中の版から学習を始める（アプリと同じ道筋） */
+function boot(dir: string, root = "tests/fixtures/materials") {
+  const d = database(dir);
+  register(d, readMaterials(root));
+  return { d, study: openStudy(d, () => library(d, root)) };
+}
 
 const now = Date.parse("2026-12-22T03:00:00Z");
 const midnight = Date.parse("2026-12-22T15:00:00Z"); // 日本時間の翌日0時
@@ -14,7 +23,7 @@ const day = 86400000;
 const chapter = "gyosei/02-administrative-procedure";
 function open(root = "tests/fixtures/materials") {
   const dir = mkdtempSync(tmpdir() + "/lf-");
-  const start = () => openStudy(database(dir), () => readMaterials(root));
+  const start = () => boot(dir, root).study;
   return { study: start(), restart: start };
 }
 type Study = ReturnType<typeof open>["study"];
@@ -169,17 +178,22 @@ test("本文を直して引用や見出しが合わなくなった章は、理�
 });
 test("本文を直しても、回答時の問題文と学習の記録は残る", () => {
   const dir = mkdtempSync(tmpdir() + "/lf-");
-  let m = readMaterials("tests/fixtures/materials");
-  const s = openStudy(database(dir), () => m);
+  const { d, study: s } = boot(dir);
   const a = solve(s, "diagnosis", false, "迷った", now);
-  m = broken("問題.json", (t) =>
-    t.replace(key.get(a.id)!.prompt, "直した問題文"),
+  register(
+    d,
+    broken("問題.json", (t) =>
+      t.replace(key.get(a.id)!.prompt, "直した問題文"),
+    ),
   );
   assert.equal(s.result()[0].prompt, key.get(a.id)!.prompt);
   assert.equal(s.home(now).weak[0].id, a.goal);
 });
 test("図解フォルダの外や、画像以外のファイルは返さない", () => {
-  const m = readMaterials("tests/fixtures/materials");
+  const m = library(
+    boot(mkdtempSync(tmpdir() + "/lf-")).d,
+    "tests/fixtures/materials",
+  );
   assert.equal(
     figure(m, "gyosei", "apa", "figures/聴聞と弁明.svg").type,
     "image/svg+xml",

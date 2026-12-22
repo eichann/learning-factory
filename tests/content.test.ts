@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { database } from "../src/server/database";
 import { readMaterials } from "../src/server/materials";
 import { register } from "../src/server/content/register";
-import { published } from "../src/server/content/read";
+import { library, published } from "../src/server/content/read";
 import { openStudy } from "../src/server/study";
 
 // docs/CONTRACT.md の不変条件を守る試験。名前の先頭の I番号は契約の表と対応する。
@@ -177,17 +177,70 @@ test("I6 登録した版の行は、書き換えも削除もできない", () =>
 
 test("I1 学習の記録は書き換えも削除もできない", () => {
   const { db, m } = setup();
-  openStudy(db, m);
+  register(db, m());
+  openStudy(db, () => library(db, "unused"));
+  const [c] = published(db);
+  const q = c.questions[0];
   db.db
     .prepare(
-      "INSERT INTO attempts(id,book,goal,question,body,mode,choice,correct,confidence,weak,stage,due,elapsed,device,at) VALUES('a','gyosei','g','q','{}','check','x',1,'sure',0,0,0,0,'test',0)",
+      "INSERT INTO attempts(id,book,goal,question,body,mode,choice,correct,confidence,weak,stage,due,elapsed,device,at,version,digest) VALUES('a','gyosei','g',?,'{}','check','x',1,'sure',0,0,0,0,'test',0,?,?)",
     )
-    .run();
+    .run(q.id, c.version, q.digest);
   assert.throws(
     () => db.db.exec("UPDATE attempts SET correct=0"),
     /書き換えられません/,
   );
   assert.throws(() => db.db.exec("DELETE FROM attempts"), /消せません/);
+});
+
+test("I2 回答は回答した時の問題の版を指し、問題を直して登録し直しても変わらない", () => {
+  const { db, m, edit } = setup();
+  register(db, m());
+  const s = openStudy(db, () => library(db, "unused"));
+  const n = s.next("diagnosis", Date.parse("2026-12-22T03:00:00Z"))!;
+  const before = published(db)[0];
+  const old = before.questions.find((q) => q.id === n.question.id)!;
+  s.answer(
+    {
+      id: crypto.randomUUID(),
+      mode: "diagnosis",
+      book: n.book,
+      question: old.id,
+      choice: old.body.choices[0].id,
+      confidence: "迷った",
+      elapsed: 1000,
+      device: "pc",
+    },
+    Date.parse("2026-12-22T03:00:00Z"),
+  );
+  edit("問題.json", (t) => t.replace(old.body.prompt, "直した問題文"));
+  const [after] = register(db, m());
+  assert.ok(after.version > before.version);
+  const row = db.db
+    .prepare("SELECT version,digest FROM attempts WHERE question=?")
+    .get(old.id);
+  assert.deepEqual(
+    [Number(row?.version), String(row?.digest)],
+    [before.version, old.digest],
+  );
+  assert.notEqual(
+    published(db)[0].questions.find((q) => q.id === old.id)!.digest,
+    old.digest,
+  );
+  // 版を持たない回答、ありもしない版の回答は入らない
+  for (const [v, dg] of [
+    [null, null],
+    [before.version, "0".repeat(64)],
+  ])
+    assert.throws(
+      () =>
+        db.db
+          .prepare(
+            "INSERT INTO attempts(id,book,goal,question,body,mode,choice,correct,confidence,weak,stage,due,elapsed,device,at,version,digest) VALUES(?,'gyosei','g',?,'{}','check','x',1,'sure',0,0,0,0,'test',0,?,?)",
+          )
+          .run(crypto.randomUUID(), old.id, v, dg),
+      /公開した版の問題（version と digest）が要ります/,
+    );
 });
 
 test("I4・I5 教材の表に書くのは登録の1ファイルだけ、読むのは読み出しと登録の2ファイルだけ", () => {
@@ -196,7 +249,7 @@ test("I4・I5 教材の表に書くのは登録の1ファイルだけ、読む�
     encoding: "utf8",
   }).filter((f) => /\.tsx?$/.test(f));
   const write =
-    /\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+content_/i;
+    /\b(INSERT(\s+OR\s+\w+)?\s+INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+content_/i;
   const read = /\bFROM\s+content_|\bJOIN\s+content_/i;
   const writers = files.filter((f) =>
     write.test(readFileSync("src/" + f, "utf8")),
@@ -218,7 +271,11 @@ test("I4・I5 教材の表に書くのは登録の1ファイルだけ、読む�
   assert.deepEqual(
     readers.filter(
       (f) =>
-        !["server/content/register.ts", "server/content/read.ts"].includes(f),
+        ![
+          "server/content/register.ts",
+          "server/content/read.ts",
+          "server/content/schema.ts",
+        ].includes(f),
     ),
     [],
     "教材は src/server/content/read.ts の published() から読んでください（docs/CONTRACT.md I5）",

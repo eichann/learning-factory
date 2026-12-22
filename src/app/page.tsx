@@ -5,6 +5,7 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Study } from "../server/study";
 import type { Attempt } from "../domain/goal";
+import { beat, IDLE_SECONDS, type StudyKind } from "../domain/time";
 
 type Home = ReturnType<Study["home"]>;
 type Next = NonNullable<ReturnType<Study["next"]>>;
@@ -48,6 +49,43 @@ const months = (exam: string, now: number) => {
 const go = (target: string) => {
   location.hash = target;
 };
+
+/** 学習時間を記録する。操作があった間だけ、1分ごとに送る（数え方は domain/time.ts） */
+function useStudyClock(kind: StudyKind, course?: string, ref?: string) {
+  useEffect(() => {
+    if (!course) return;
+    const t = { lastSent: Date.now(), lastInput: Date.now() };
+    const touch = () => (t.lastInput = Date.now());
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach((e) => addEventListener(e, touch, { passive: true }));
+    const send = () => {
+      const now = Date.now();
+      const playing = [...document.querySelectorAll("video")].some(
+        (v) => !v.paused && !v.ended,
+      );
+      const seconds = beat({ ...t, now, playing });
+      t.lastSent = now;
+      if (!seconds || document.hidden) return;
+      post({
+        type: "beat",
+        event: {
+          id: crypto.randomUUID(),
+          kind,
+          course,
+          ref,
+          seconds,
+          device: innerWidth < 700 ? "mobile" : "pc",
+        },
+      }).catch(() => {});
+    };
+    const timer = setInterval(send, IDLE_SECONDS * 1000);
+    return () => {
+      send();
+      clearInterval(timer);
+      events.forEach((e) => removeEventListener(e, touch));
+    };
+  }, [kind, course, ref]);
+}
 
 export default function App() {
   const [view, show] = useState<string>();
@@ -306,6 +344,7 @@ function Exercise({
     [busy, wait] = useState(false);
   const attempt = useRef({ id: "", started: 0 });
   const again = useRef(() => {});
+  useStudyClock("quiz", q?.book ?? book);
   async function run(work: () => Promise<void>) {
     again.current = () => run(work);
     wait(true);
@@ -565,6 +604,7 @@ function Diagnosed() {
 function Read({ book, id }: { book: string; id: string }) {
   const { data: r, wait } = useLoad<Reading>({ type: "read", book, id });
   const { data: h } = useLoad<Home>({ type: "home" });
+  useStudyClock("read", book, id);
   useEffect(() => {
     sessionStorage.setItem("reading:" + id, String(Date.now()));
   }, [id]);

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { Database } from "./database";
-import { question, type Materials, type Question } from "./materials";
+import { question } from "./materials";
+import type { Library, Stamped } from "./content/read";
+import { pinAttempts } from "./content/schema";
 import { Notice } from "../domain/question";
 import {
   attemptInput,
@@ -35,11 +37,8 @@ const record = z.object({
   at: z.number(),
 });
 
-/** 「できること」ごとの学習記録。教材はフォルダが正本で、ここには回答だけを残す */
-export function openStudy(
-  { db, transaction }: Database,
-  load: () => Materials,
-) {
+/** 「できること」ごとの学習記録。教材は公開中の版（content/read.ts の library()）から読み、ここには回答だけを残す */
+export function openStudy({ db, transaction }: Database, load: () => Library) {
   db.exec(`
 CREATE TABLE IF NOT EXISTS goals(book TEXT,goal TEXT,weak INTEGER,stage INTEGER,due INTEGER,updated INTEGER,PRIMARY KEY(book,goal));
 CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,book TEXT,goal TEXT,question TEXT,body TEXT,mode TEXT,choice TEXT,correct INTEGER,confidence TEXT,weak INTEGER,stage INTEGER,due INTEGER,elapsed INTEGER,device TEXT,at INTEGER);
@@ -47,6 +46,7 @@ CREATE TABLE IF NOT EXISTS reported(book TEXT,question TEXT,at INTEGER,PRIMARY K
 CREATE TRIGGER IF NOT EXISTS attempts_no_update BEFORE UPDATE ON attempts BEGIN SELECT RAISE(ABORT,'学習の記録は書き換えられません。新しい記録を足してください（docs/CONTRACT.md I1）'); END;
 CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN SELECT RAISE(ABORT,'学習の記録は消せません（docs/CONTRACT.md I1）'); END;
 `);
+  pinAttempts(db);
   const reported = (book: string) =>
     new Set(
       db
@@ -227,7 +227,7 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
       const again = saved();
       if (again) return again; // 通信が切れて送り直された回答
       const { goals } = overview();
-      let q: Question | undefined;
+      let q: Stamped | undefined;
       const e = goals.find(
         (e) =>
           e.book.id === v.book &&
@@ -246,14 +246,15 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
       const correct = v.choice === q.answer;
       const r = judge(v.mode, e.state?.stage ?? 0, correct, v.confidence, now);
       // 回答時の問題文も残す。あとで教材を直しても、何に答えたか分かる
+      // version と digest：回答した時の問題の版（契約 I2）。あとで問題を直しても、どの版に答えたか分かる
       db.prepare(
-        "INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO attempts(id,book,goal,question,body,mode,choice,correct,confidence,weak,stage,due,elapsed,device,at,version,digest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         v.id,
         v.book,
         q.goal,
         q.id,
-        JSON.stringify(q),
+        JSON.stringify(question.parse(q)),
         v.mode,
         v.choice,
         +correct,
@@ -264,6 +265,8 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
         v.elapsed,
         v.device,
         now,
+        q.version,
+        q.digest,
       );
       db.prepare("INSERT OR REPLACE INTO goals VALUES(?,?,?,?,?,?)").run(
         v.book,

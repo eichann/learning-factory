@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Notice } from "../../domain/question";
 import type { Database } from "../database";
-import type { Materials } from "../materials";
+import { readMaterials, type Materials } from "../materials";
 
 // 教材の表に書く唯一の入口（docs/CONTRACT.md I4）。検査に1つでも落ちたら何も書かない（I6）。
 
@@ -43,7 +43,11 @@ function plan(book: Book, problems: string[]) {
       position: i + 1,
       title: c.title,
       body: c.markdown,
-      meta: { subject: c.subject, weight: c.weight },
+      meta: {
+        subject: c.subject,
+        weight: c.weight,
+        dir: book.folder + "/" + c.dir,
+      },
     })),
   ];
   if (new Set(nodes.map((n) => n.id)).size !== nodes.length)
@@ -201,6 +205,17 @@ function reused(db: Database["db"], p: Plan) {
         );
   }
   return out;
+}
+
+/** サーバーの起動時に1回だけ呼ぶ。フォルダの教材を登録し、落ちたら前の版のまま理由を返す */
+export function registerAtStart(d: Database, root: string): string[] {
+  try {
+    register(d, readMaterials(root));
+    return [];
+  } catch (e) {
+    if (!(e instanceof Notice)) throw e;
+    return e.message.split("\n- ").slice(1);
+  }
 }
 
 /** 教材を登録する。全部入るか、何も入らないか（I6）。同じ中身なら版を増やさない */

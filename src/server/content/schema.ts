@@ -30,3 +30,20 @@ CREATE TABLE IF NOT EXISTS content_media(version INTEGER NOT NULL REFERENCES con
 CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT,'教材の版は書き換えられません。工房で直して登録し直してください（docs/CONTRACT.md I6）'); END;
 CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT RAISE(ABORT,'教材の版は消せません。番号を引退させるときは、次の版から外して登録し直してください（docs/CONTRACT.md I3・I6）'); END;`);
 }
+
+/** 回答の記録を、回答した時の問題の版に結びつける（docs/CONTRACT.md I2）。attempts を作った後に呼ぶ */
+export function pinAttempts(db: DatabaseSync) {
+  const cols = db
+    .prepare("SELECT name FROM pragma_table_info('attempts')")
+    .all()
+    .map((r) => String(r.name));
+  // 以前の記録（版の番号がない回答）はそのまま残し、新しい回答から版を持たせる
+  if (!cols.includes("version"))
+    db.exec("ALTER TABLE attempts ADD COLUMN version INTEGER");
+  if (!cols.includes("digest"))
+    db.exec("ALTER TABLE attempts ADD COLUMN digest TEXT");
+  db.exec(`
+CREATE TRIGGER IF NOT EXISTS attempts_pin_version BEFORE INSERT ON attempts
+WHEN NOT EXISTS(SELECT 1 FROM content_questions WHERE version=NEW.version AND id=NEW.question AND digest=NEW.digest)
+BEGIN SELECT RAISE(ABORT,'回答には、公開した版の問題（version と digest）が要ります。教材は src/server/content/read.ts の library() から渡してください（docs/CONTRACT.md I2）'); END;`);
+}

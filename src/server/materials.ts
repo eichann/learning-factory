@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
 import { join, extname, sep } from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
 import { Notice } from "../domain/question";
+import type { Library } from "./content/read";
 
 // 教材フォルダが正本。形は docs/MATERIALS.md を参照
 const id = z.string().regex(/^[a-z0-9-]+$/);
@@ -46,7 +48,7 @@ export type Question = z.infer<typeof question>;
 const plain = (s: string) => s.normalize("NFKC").replace(/[\s*>]/g, "");
 const twice = (list: string[]) => list.find((x, i) => list.indexOf(x) !== i);
 
-function sections(markdown: string) {
+export function sections(markdown: string) {
   const parts = markdown.split(/^## +/m);
   return {
     title: parts[0].match(/^# +(.+)$/m)?.[1].trim() ?? "",
@@ -113,6 +115,7 @@ export function materialsRoot() {
 export function readMaterials(root: string) {
   const problems: string[] = [];
   const books: (Omit<z.infer<typeof bookFile>, "chapters"> & {
+    folder: string;
     chapters: ReturnType<typeof chapter>[];
   })[] = [];
   const explain = (where: string, e: unknown) =>
@@ -148,7 +151,7 @@ export function readMaterials(root: string) {
         } catch (e) {
           explain(name + "/" + c.dir, e);
         }
-      books.push({ ...meta, chapters });
+      books.push({ ...meta, folder: name, chapters });
     } catch (e) {
       explain(name, e);
     }
@@ -163,8 +166,8 @@ const types: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".webp": "image/webp",
 };
-/** 図解だけを返す。原本や章の外のファイルは返さない */
-export function figure(m: Materials, book: string, ch: string, src: string) {
+/** 図解だけを返す。原本や章の外のファイル、公開中の版と中身が違うファイルは返さない（契約 I5） */
+export function figure(m: Library, book: string, ch: string, src: string) {
   const c = m.books
     .find((b) => b.id === book)
     ?.chapters.find((c) => c.id === ch);
@@ -179,5 +182,12 @@ export function figure(m: Materials, book: string, ch: string, src: string) {
       .startsWith(realpathSync(base).normalize() + sep)
   )
     throw new Notice("図解が見つかりません。");
-  return { bytes: readFileSync(file), type };
+  const bytes = readFileSync(file);
+  const media = c.media.find((x) => x.path === src);
+  if (!media) throw new Notice("図解が見つかりません。");
+  if (createHash("sha256").update(bytes).digest("hex") !== media.digest)
+    throw new Notice(
+      "図解が登録した版と違います。工房で npm run register を実行して登録し直してください。",
+    );
+  return { bytes, type };
 }
