@@ -12,3 +12,4 @@ docs/*
 !docs/ARCHITECTURE.md
 STATUS.md
 IMPLEMENTATION_PLAN.md
+.claude/worktrees/
