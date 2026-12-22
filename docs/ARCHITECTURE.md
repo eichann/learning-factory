@@ -32,6 +32,14 @@ app/api/route.ts ─→ access.ts                       接続元と認証
 
 同時に守る条件を一つの入口に置く。領域ごとの別パッケージ化、業務クラスの階層、全IDの型分け、CQRS、イベントソーシングは採用していない。変更時は「別の入口から呼ばれたとき、何を取り違えると困るか」を先に考える。
 
+## 境界づけられたコンテキストと、守る仕組み（2026-12-23）
+
+コンテキスト（教材・学習・模試・記録・原本と問題づくり・本人の確認・DBの入口・共有の核・画面とAPIの入口）と、それぞれが持つ表・頼ってよい相手の正は [tests/architecture.ts](../tests/architecture.ts)。破ると `npm run guard`（構造の試験）が落ちる。編集した瞬間（Claude Code の hook）とコミットの前（`.githooks/pre-commit`）にも走る。
+
+- 値オブジェクト（番号・版・照合値・選択肢・割合）は [domain/values.ts](../src/domain/values.ts)。外から来た値は入口で1回だけ parse し、中では型を信じる。`as` で作ると試験が落ちる。
+- 今ある違反は [tests/baseline.json](../tests/baseline.json) に数え、減るだけ（元の版より上げると落ちる）。例外は [tests/exceptions.json](../tests/exceptions.json) に理由・期限・承認つき。
+- 決まりと守る仕組みの対応表は [RULES.md](RULES.md)（`npm run rules` で作る）。機械の守りがない決まりは表の頭に出る。
+
 ## 公開の形：まずA、B・Cへ移れるように（2026-12-23 本人決定）
 
 | 案 | 形 | 状態 |

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in */learning-factory/src/*|*/learning-factory/tests/architecture*|*/learning-factory/tests/rules.ts) cd \"$CLAUDE_PROJECT_DIR\" && out=$(npm run -s guard 2>&1) || { echo \"$out\" | grep -E 'error:|not ok' | head -8 >&2; echo '構造の試験（npm run guard）が落ちました。失敗の文のとおりに直してください' >&2; exit 2; } ;; esac; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

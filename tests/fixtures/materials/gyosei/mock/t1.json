@@ -1,0 +1,116 @@
+[
+ {
+  "id": "t-1",
+  "specVersion": 1,
+  "type": "single_choice",
+  "number": 1,
+  "body": {
+   "format": "markdown",
+   "source": "試験用の問1。正しいものはどれか。"
+  },
+  "options": [
+   {
+    "id": "ア",
+    "text": "試験用の選択肢ア"
+   },
+   {
+    "id": "イ",
+    "text": "試験用の選択肢イ"
+   },
+   {
+    "id": "ウ",
+    "text": "試験用の選択肢ウ"
+   },
+   {
+    "id": "エ",
+    "text": "試験用の選択肢エ"
+   }
+  ],
+  "correct": "イ",
+  "points": 10,
+  "expectedSeconds": 60,
+  "tags": [
+   "中分類:手続",
+   "項目:項目1"
+  ],
+  "figure": null,
+  "explanation": null,
+  "cite": "試験用の自作問題"
+ },
+ {
+  "id": "t-2",
+  "specVersion": 1,
+  "type": "single_choice",
+  "number": 2,
+  "body": {
+   "format": "markdown",
+   "source": "試験用の問2。正しいものはどれか。"
+  },
+  "options": [
+   {
+    "id": "ア",
+    "text": "試験用の選択肢ア"
+   },
+   {
+    "id": "イ",
+    "text": "試験用の選択肢イ"
+   },
+   {
+    "id": "ウ",
+    "text": "試験用の選択肢ウ"
+   },
+   {
+    "id": "エ",
+    "text": "試験用の選択肢エ"
+   }
+  ],
+  "correct": "ア",
+  "points": 10,
+  "expectedSeconds": 60,
+  "tags": [
+   "中分類:手続",
+   "項目:項目2"
+  ],
+  "figure": null,
+  "explanation": null,
+  "cite": "試験用の自作問題"
+ },
+ {
+  "id": "t-3",
+  "specVersion": 1,
+  "type": "single_choice",
+  "number": 3,
+  "body": {
+   "format": "markdown",
+   "source": "試験用の問3。正しいものはどれか。"
+  },
+  "options": [
+   {
+    "id": "ア",
+    "text": "試験用の選択肢ア"
+   },
+   {
+    "id": "イ",
+    "text": "試験用の選択肢イ"
+   },
+   {
+    "id": "ウ",
+    "text": "試験用の選択肢ウ"
+   },
+   {
+    "id": "エ",
+    "text": "試験用の選択肢エ"
+   }
+  ],
+  "correct": "ウ",
+  "points": 10,
+  "expectedSeconds": 60,
+  "tags": [
+   "中分類:組織",
+   "項目:項目3"
+  ],
+  "figure": null,
+  "explanation": null,
+  "cite": "試験用の自作問題"
+ }
+]

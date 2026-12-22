@@ -4,6 +4,7 @@ import { join, extname, sep } from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
 import { Notice } from "../domain/question";
+import { checkExam, examIndex, examQuestion } from "../domain/exam";
 import type { Library } from "./content/read";
 
 // 教材フォルダが正本。形は docs/MATERIALS.md を参照
@@ -112,11 +113,28 @@ export function materialsRoot() {
   );
 }
 
+/** 模試（過去問）。mock/exams.json に並べた回だけを読む。形は domain/exam.ts */
+function exams(dir: string) {
+  const index = join(dir, "mock", "exams.json");
+  if (!existsSync(index)) return [];
+  const list = examIndex.parse(JSON.parse(readFileSync(index, "utf8")));
+  return list.map((e) => {
+    const questions = z
+      .array(examQuestion)
+      .min(1)
+      .parse(JSON.parse(readFileSync(join(dir, "mock", e.file), "utf8")));
+    const bad = checkExam(questions);
+    if (bad.length) throw new Notice(`${e.file}：${bad.join(" ")}`);
+    return { ...e, questions };
+  });
+}
+
 export function readMaterials(root: string) {
   const problems: string[] = [];
   const books: (Omit<z.infer<typeof bookFile>, "chapters"> & {
     folder: string;
     chapters: ReturnType<typeof chapter>[];
+    exams: ReturnType<typeof exams>;
   })[] = [];
   const explain = (where: string, e: unknown) =>
     problems.push(
@@ -151,7 +169,13 @@ export function readMaterials(root: string) {
         } catch (e) {
           explain(name + "/" + c.dir, e);
         }
-      books.push({ ...meta, folder: name, chapters });
+      let found: ReturnType<typeof exams> = [];
+      try {
+        found = exams(dir);
+      } catch (e) {
+        explain(name + "/mock", e);
+      }
+      books.push({ ...meta, folder: name, chapters, exams: found });
     } catch (e) {
       explain(name, e);
     }

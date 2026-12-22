@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { z } from "zod";
 import { question, sections } from "../materials";
 import type { Database } from "../database";
+import { examQuestion } from "../../domain/exam";
+import { ExamId, Percent } from "../../domain/values";
 
 // 教材を読む唯一の入口。公開中の版からだけ読む（docs/CONTRACT.md I5）。版の番号を外から受け取らない。
 const json = z
@@ -70,6 +72,24 @@ export function published({ db }: Database) {
           kind: String(m.kind),
           digest: String(m.digest),
         })),
+        exams: all(
+          "SELECT id,title,minutes,pass FROM content_exams WHERE version=? ORDER BY position",
+        ).map((e) => ({
+          id: ExamId.parse(e.id),
+          title: String(e.title),
+          minutes: Number(e.minutes),
+          passPercent: Percent.parse(e.pass),
+          questions: db
+            .prepare(
+              "SELECT body,digest FROM content_exam_questions WHERE version=? AND exam=? ORDER BY position",
+            )
+            .all(version, String(e.id))
+            .map((q) => ({
+              ...examQuestion.parse(JSON.parse(String(q.body))),
+              version,
+              digest: String(q.digest),
+            })),
+        })),
       };
     });
 }
@@ -96,6 +116,7 @@ export function library(d: Database, root: string, problems: string[] = []) {
       title: course.title,
       ...meta,
       version: c.version,
+      exams: c.exams,
       chapters: c.nodes
         .filter((n) => n.kind === "lesson")
         .map((n) => {

@@ -10,6 +10,8 @@ const versioned = [
   "content_questions",
   "content_question_goals",
   "content_media",
+  "content_exams",
+  "content_exam_questions",
   "content_versions",
 ] as const;
 
@@ -23,6 +25,8 @@ CREATE TABLE IF NOT EXISTS content_goal_needs(version INTEGER NOT NULL,goal TEXT
 CREATE TABLE IF NOT EXISTS content_teaches(version INTEGER NOT NULL,node TEXT NOT NULL,goal TEXT NOT NULL,anchor TEXT NOT NULL,PRIMARY KEY(version,node,goal,anchor),FOREIGN KEY(version,node) REFERENCES content_nodes(version,id),FOREIGN KEY(version,goal) REFERENCES content_goals(version,id));
 CREATE TABLE IF NOT EXISTS content_questions(version INTEGER NOT NULL REFERENCES content_versions(id),id TEXT NOT NULL,node TEXT NOT NULL,body TEXT NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(version,id),FOREIGN KEY(version,node) REFERENCES content_nodes(version,id));
 CREATE TABLE IF NOT EXISTS content_question_goals(version INTEGER NOT NULL,question TEXT NOT NULL,goal TEXT NOT NULL,PRIMARY KEY(version,question,goal),FOREIGN KEY(version,question) REFERENCES content_questions(version,id),FOREIGN KEY(version,goal) REFERENCES content_goals(version,id));
+CREATE TABLE IF NOT EXISTS content_exams(version INTEGER NOT NULL REFERENCES content_versions(id),id TEXT NOT NULL,title TEXT NOT NULL,minutes INTEGER NOT NULL,pass INTEGER NOT NULL,position INTEGER NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(version,id));
+CREATE TABLE IF NOT EXISTS content_exam_questions(version INTEGER NOT NULL,exam TEXT NOT NULL,id TEXT NOT NULL,position INTEGER NOT NULL,body TEXT NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(version,exam,id),FOREIGN KEY(version,exam) REFERENCES content_exams(version,id));
 CREATE TABLE IF NOT EXISTS content_media(version INTEGER NOT NULL REFERENCES content_versions(id),node TEXT NOT NULL,path TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('figure','video')),digest TEXT NOT NULL,PRIMARY KEY(version,node,path),FOREIGN KEY(version,node) REFERENCES content_nodes(version,id));
 `);
   for (const t of versioned)
@@ -46,4 +50,12 @@ export function pinAttempts(db: DatabaseSync) {
 CREATE TRIGGER IF NOT EXISTS attempts_pin_version BEFORE INSERT ON attempts
 WHEN NOT EXISTS(SELECT 1 FROM content_questions WHERE version=NEW.version AND id=NEW.question AND digest=NEW.digest)
 BEGIN SELECT RAISE(ABORT,'回答には、公開した版の問題（version と digest）が要ります。教材は src/server/content/read.ts の library() から渡してください（docs/CONTRACT.md I2）'); END;`);
+}
+
+/** 模試の回答を、回答した時の問題の版に結びつける（docs/CONTRACT.md I2）。exam_answers を作った後に呼ぶ */
+export function pinExamAnswers(db: DatabaseSync) {
+  db.exec(`
+CREATE TRIGGER IF NOT EXISTS exam_answers_pin_version BEFORE INSERT ON exam_answers
+WHEN NOT EXISTS(SELECT 1 FROM content_exam_questions WHERE version=NEW.version AND id=NEW.question AND digest=NEW.digest)
+BEGIN SELECT RAISE(ABORT,'模試の回答には、公開した版の問題（version と digest）が要ります。問題は src/server/content/read.ts の library() から渡してください（docs/CONTRACT.md I2）'); END;`);
 }

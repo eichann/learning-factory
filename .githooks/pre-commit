@@ -1,0 +1,10 @@
+#!/bin/sh
+# コミットの前の見張り（git config core.hooksPath .githooks で有効）。
+# 1) 型と全部の試験（構造の試験・基準の表を含む） 2) 全体の点検の時期
+set -e
+npm run -s check >/tmp/lf-precommit.log 2>&1 || { tail -40 /tmp/lf-precommit.log; echo "コミットを止めました：npm run check が落ちています"; exit 1; }
+last=$(git describe --tags --match 'audit-*' --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)
+n=$(git rev-list --count "$last"..HEAD)
+if [ "$n" -ge 30 ]; then echo "コミットを止めました：前の全体の点検から $n コミットです。点検して git tag audit-YYYYMMDD を打ってください（決まり R10）"; exit 1; fi
+if [ "$n" -ge 20 ]; then echo "お知らせ：前の全体の点検から $n コミットです。全体の点検の時期です（決まり R10）"; fi
+exit 0

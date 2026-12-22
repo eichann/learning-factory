@@ -168,6 +168,24 @@ function plan(book: Book, problems: string[]) {
     })),
     questionGoals: questions.map(({ q }) => ({ question: q.id, goal: q.goal })),
     media: files,
+    // 模試（過去問）。問題の番号は模試の中で一意（同じ問題を別の回に入れない）
+    exams: book.exams.map((e, i) => ({
+      id: e.id,
+      title: e.title,
+      minutes: e.minutes,
+      pass: e.passPercent,
+      position: i,
+      digest: hash(e),
+    })),
+    examQuestions: book.exams.flatMap((e) =>
+      e.questions.map((q, i) => ({
+        exam: e.id,
+        id: q.id,
+        position: i,
+        body: JSON.stringify(q),
+        digest: hash(q),
+      })),
+    ),
   };
   return { course: book.id, rows, digest: hash(rows) };
 }
@@ -183,6 +201,8 @@ function reused(db: Database["db"], p: Plan) {
     ["content_nodes", p.rows.nodes.map((n) => n.id)],
     ["content_goals", p.rows.goals.map((g) => g.id)],
     ["content_questions", p.rows.questions.map((q) => q.id)],
+    ["content_exams", p.rows.exams.map((e) => e.id)],
+    ["content_exam_questions", p.rows.examQuestions.map((q) => q.id)],
   ] as const) {
     const ever = new Set(
       db
@@ -295,6 +315,16 @@ export function register(
         "INSERT INTO content_media(version,node,path,kind,digest) VALUES(?,?,?,?,?)",
         r.media,
         ["node", "path", "kind", "digest"],
+      );
+      put(
+        "INSERT INTO content_exams(version,id,title,minutes,pass,position,digest) VALUES(?,?,?,?,?,?,?)",
+        r.exams,
+        ["id", "title", "minutes", "pass", "position", "digest"],
+      );
+      put(
+        "INSERT INTO content_exam_questions(version,exam,id,position,body,digest) VALUES(?,?,?,?,?,?)",
+        r.examQuestions,
+        ["exam", "id", "position", "body", "digest"],
       );
       db.prepare(
         "INSERT INTO content_published(course,version) VALUES(?,?) ON CONFLICT(course) DO UPDATE SET version=excluded.version",
