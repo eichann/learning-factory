@@ -108,3 +108,49 @@ export function beat(s: {
   );
   return active && seconds > 0 ? seconds : null;
 }
+
+/**
+ * 「いつ・何を・どれだけ」の記録（新しい日から）。日・教材・種類・場所ごとに秒を足す。
+ * 重なりの除き方は studyTime と同じにしたいので、区間ごとではなく studyTime で数える。
+ */
+export function studyLog<
+  E extends StudyEvent & {
+    kind: StudyKind;
+    course: string;
+    ref: string | null;
+  },
+>(events: E[]) {
+  const groups = new Map<
+    string,
+    {
+      date: string;
+      course: string;
+      kind: StudyKind;
+      ref: string | null;
+      events: E[];
+    }
+  >();
+  for (const e of events) {
+    const date = jstDate(e.at - e.seconds * 1000);
+    const key = [date, e.course, e.kind, e.ref ?? ""].join("|");
+    const g = groups.get(key) ?? {
+      date,
+      course: e.course,
+      kind: e.kind,
+      ref: e.ref,
+      events: [],
+    };
+    g.events.push(e);
+    groups.set(key, g);
+  }
+  return [...groups.values()]
+    .map(({ events: list, ...g }) => ({
+      ...g,
+      seconds: studyTime(list, {
+        from: Math.min(...list.map((e) => e.at - e.seconds * 1000)),
+        to: Math.max(...list.map((e) => e.at)) + 1,
+      }),
+      last: Math.max(...list.map((e) => e.at)),
+    }))
+    .toSorted((a, b) => b.last - a.last);
+}

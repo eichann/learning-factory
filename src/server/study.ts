@@ -56,8 +56,11 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
     );
 
   /** 教材と記録を合わせる。点数の重い科目、教材の順に並べる */
-  function overview() {
-    const { books, problems } = load();
+  function overview(book?: string) {
+    const all = load();
+    // 資格ごとに分ける（行政書士と支援士を混ぜない）。指定がなければ全部
+    const books = book ? all.books.filter((b) => b.id === book) : all.books;
+    const problems = all.problems;
     const states = z
       .array(state)
       .parse(db.prepare("SELECT * FROM goals").all());
@@ -87,8 +90,8 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
         ? !!e.state?.weak
         : !!e.state && !e.state.weak && e.state.due <= now;
 
-  function home(now: number) {
-    const { books, problems, goals } = overview();
+  function home(now: number, book?: string) {
+    const { books, problems, goals } = overview(book);
     const start = today(now);
     const ready = goals.filter((e) => e.questions.length);
     const review = ready.filter((e) => fits(e, "review", now));
@@ -163,12 +166,20 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
   }
 
   /** 次の1問。正答と解説は含めない */
-  function next(mode: Attempt["mode"], now: number, goal?: string) {
-    const { goals } = overview();
-    const list = goals.filter(
-      (e) => fits(e, mode, now) && (mode !== "fix" || e.goal.id === goal),
+  function next(
+    mode: Attempt["mode"],
+    now: number,
+    goal?: string,
+    book?: string,
+  ) {
+    const { goals } = overview(book);
+    const ready = goals.filter(
+      (e) =>
+        e.questions.length &&
+        fits(e, mode, now) &&
+        (mode !== "fix" || e.goal.id === goal),
     );
-    const e = list.find((e) => e.questions.length);
+    const e = ready[0];
     if (!e) return null;
     const asked = new Map(
       db
@@ -179,13 +190,17 @@ CREATE TRIGGER IF NOT EXISTS attempts_no_delete BEFORE DELETE ON attempts BEGIN 
         .map((r) => [String(r.question), Number(r.at)]),
     );
     const q = choose(e.questions, asked);
-    const total = goals.filter((x) => x.book.id === e.book.id).length;
+    // 残りと全体は、同じ教材・出せる問題のある項目だけで数える（残りが全体を超えない）
+    const left = ready.filter((x) => x.book.id === e.book.id).length;
+    const total = goals.filter(
+      (x) => x.book.id === e.book.id && x.questions.length,
+    ).length;
     return {
       mode,
       book: e.book.id,
       goal: { id: e.goal.id, title: e.goal.title },
-      left: list.length,
-      total,
+      left,
+      total: Math.max(total, left),
       question: {
         id: q.id,
         prompt: q.prompt,

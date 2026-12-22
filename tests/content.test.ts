@@ -281,3 +281,14 @@ test("I4・I5 教材の表に書くのは登録の1ファイルだけ、読む�
     "教材は src/server/content/read.ts の published() から読んでください（docs/CONTRACT.md I5）",
   );
 });
+
+test("学習の出題は資格ごとに分けられ、診断の残りは全体を超えない", () => {
+  const { db, m } = setup();
+  register(db, m());
+  const s = openStudy(db, () => library(db, "x"));
+  const q = s.next("diagnosis", Date.now(), undefined, "gyosei")!;
+  assert.equal(q.book, "gyosei");
+  assert.ok(q.left >= 1 && q.left <= q.total, `残り ${q.left} / 全体 ${q.total}`);
+  assert.equal(s.next("diagnosis", Date.now(), undefined, "nothing"), null);
+  assert.equal(s.home(Date.now(), "nothing").chapters.length, 0);
+});

@@ -154,3 +154,15 @@ test("I1 学習時間の記録に書くのは src/server/events.ts だけ", () =
     "学習時間の記録は src/server/events.ts の record() で足してください（docs/CONTRACT.md I1）",
   );
 });
+
+test("学習の記録：日・教材・種類ごとにまとめ、重なりは1回だけ数え、新しい順に並べる", async () => {
+  const { studyLog } = await import("../src/domain/time");
+  const t = Date.UTC(2026, 11, 22, 3, 0, 0); // 日本時間 12時
+  const e = (at: number, kind: "read" | "mock", seconds = 60, course = "riss") => ({ at, seconds, kind, course, ref: null });
+  const log = studyLog([e(t, "read"), e(t + 30_000, "read"), e(t + 3600_000, "mock", 120), e(t - 86_400_000, "read")]);
+  assert.deepEqual(log.map((x) => [x.date, x.kind, x.seconds]), [
+    ["2026-12-22", "mock", 120],
+    ["2026-12-22", "read", 90],
+    ["2026-12-21", "read", 60],
+  ]);
+});
