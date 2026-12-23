@@ -76,7 +76,7 @@ const RULES: [RegExp, string][] = [
   [/#[0-9a-fA-F]{3,8}\b/, "色の直書き"],
   [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/, "色の直書き"],
   [
-    /\[[^\]\s]*\d(?:px|rem|em|ms|s|%)[^\]\s]*\]/,
+    /\[[^\]\s]*\d(?:px|rem|em|ms|s|%|vw|vh|dvh|svh|lvh)[^\]\s]*\]/,
     "Tailwind の任意値（[12px] など）",
   ],
   [
@@ -128,6 +128,7 @@ test("部品とカタログと学習の画面に色・寸法の生の値がな�
 test("生の値の検査は、直書きすると落ちる（自分を試す）", () => {
   assert.equal(lint('<div className="bg-surface p-4 text-ink" />').length, 0);
   assert.ok(lint('<div className="text-[13px]" />').length > 0);
+  assert.ok(lint('<div className="max-h-[85dvh] w-[250vw]" />').length > 0);
   assert.ok(lint('<div className="bg-red-500" />').length > 0);
   assert.ok(lint("color: #fff;").length > 0);
   assert.ok(

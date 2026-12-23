@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { Dialog as D } from "radix-ui";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BookOpen, HelpCircle, Home as HomeIcon, Video } from "lucide-react";
@@ -92,6 +93,67 @@ export function BookScreen() {
 
 const figureUrl = (book: string, chapter: string, src: string) =>
   "/api/study?" + new URLSearchParams({ book, chapter, src });
+
+/** 図解。押すと同じ画面の上に大きく出す（新しいタブを開かない。スマホで図の応答がダウンロードとして扱われたため）。
+ * 大きく出した図をもう一度押すと拡大し、指で動かして細部を読める。フォーカスの閉じ込めと戻しは radix の Dialog に任せる */
+function Figure({ src, name }: { src: string; name: string }) {
+  const [zoom, setZoom] = React.useState(false);
+  return (
+    <figure className="my-6">
+      <D.Root onOpenChange={() => setZoom(false)}>
+        <D.Trigger asChild>
+          <button
+            type="button"
+            className="block w-full cursor-zoom-in"
+            aria-label={`図：${name} を大きく見る`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={`図：${name}`}
+              className="w-full rounded-md border border-line bg-surface"
+            />
+          </button>
+        </D.Trigger>
+        <D.Portal>
+          <D.Overlay className="fixed inset-0 z-50 bg-overlay backdrop-blur-sm" />
+          <D.Content
+            aria-describedby={undefined}
+            className="fixed inset-0 z-50 flex flex-col"
+          >
+            <D.Title className="sr-only">図：{name}</D.Title>
+            <div className="flex justify-end p-2">
+              <D.Close className="rounded-md bg-surface px-4 py-3 text-sm text-ink">
+                閉じる
+              </D.Close>
+            </div>
+            <D.Close asChild>
+              <div className="min-h-0 flex-1 overflow-auto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={src}
+                  alt={`図：${name}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setZoom((z) => !z);
+                  }}
+                  className={
+                    zoom
+                      ? "w-[250vw] max-w-none cursor-zoom-out bg-surface sm:w-[200vw]" // lint-ok: 画面の幅に対する倍率で拡大する（固定の寸法ではない）
+                      : "mx-auto max-h-full w-full cursor-zoom-in bg-surface object-contain"
+                  }
+                />
+              </div>
+            </D.Close>
+            <p className="m-3 self-center rounded-md bg-surface px-3 py-1 text-xs text-ink-muted">
+              図を押すと拡大・縮小。図の外を押すか「閉じる」で戻ります。
+            </p>
+          </D.Content>
+        </D.Portal>
+      </D.Root>
+    </figure>
+  );
+}
 
 /** 本文の中の問題。答え合わせは記録の残る練習の画面で行う（ここで答えさせると、記録の決まりを外れるため） */
 function QuizCard({
@@ -210,24 +272,11 @@ export function ReadScreen({ book, id }: { book: string; id: string }) {
                     f.startsWith(`figures/${s.name}.`),
                   );
                   return src ? (
-                    <figure key={i} className="my-6">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <a
-                        href={figureUrl(book, chapter, src)}
-                        target="_blank"
-                        rel="noopener"
-                        className="block"
-                      >
-                        <img
-                          src={figureUrl(book, chapter, src)}
-                          alt={`図：${s.name}`}
-                          className="rounded-md border border-line bg-surface"
-                        />
-                      </a>
-                      <figcaption className="mt-1 text-xs text-ink-muted">
-                        図を押すと、大きく開きます。
-                      </figcaption>
-                    </figure>
+                    <Figure
+                      key={i}
+                      src={figureUrl(book, chapter, src)}
+                      name={s.name}
+                    />
                   ) : null;
                 }
                 if (s.kind === "quiz") {
