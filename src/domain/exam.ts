@@ -5,6 +5,15 @@ import { ChoiceId, ExamId, Percent, QuestionId } from "./values";
 // ここは純粋な規則だけ。保存は server/exams.ts、教材の登録は server/content/register.ts。
 
 const text = z.string().trim().min(1);
+
+/** 解説：要点、選択肢ごとの「なぜ」（全選択肢・同じ順）、根拠にした資料。正誤だけでは学べないため（material-studio #29） */
+export const examExplanation = z.object({
+  point: text,
+  options: z.array(z.object({ id: ChoiceId, why: text })).min(2),
+  source: text,
+});
+export type ExamExplanation = z.infer<typeof examExplanation>;
+
 export const examQuestion = z.object({
   id: QuestionId,
   specVersion: z.literal(1),
@@ -20,7 +29,7 @@ export const examQuestion = z.object({
   expectedSeconds: z.int().positive(),
   tags: z.array(text),
   figure: z.object({ page: z.int(), note: text }).nullable(),
-  explanation: z.string().nullable(),
+  explanation: examExplanation.nullable(),
   cite: text,
 });
 export type ExamQuestion = z.infer<typeof examQuestion>;
@@ -46,6 +55,11 @@ export function checkExam(questions: ExamQuestion[]) {
       out.push(`${q.id} の正解「${q.correct}」が選択肢にありません。`);
     if (new Set(q.options.map((o) => o.id)).size !== q.options.length)
       out.push(`${q.id} に同じ記号の選択肢があります。`);
+    const why = q.explanation?.options.map((o) => o.id).join(",");
+    if (why !== undefined && why !== q.options.map((o) => o.id).join(","))
+      out.push(
+        `${q.id} の解説は、選択肢と同じ記号を同じ順にすべて並べてください（解説：${why}）。`,
+      );
   }
   return out;
 }

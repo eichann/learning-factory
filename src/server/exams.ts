@@ -269,6 +269,7 @@ CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT R
                   ok: a!.choice === q.correct,
                   cite: q.cite,
                   topic: topicOf(q),
+                  explanation: q.explanation,
                 }
               : null,
         };

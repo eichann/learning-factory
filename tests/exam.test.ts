@@ -8,7 +8,7 @@ import { readMaterials } from "../src/server/materials";
 import { register } from "../src/server/content/register";
 import { library } from "../src/server/content/read";
 import { openExams } from "../src/server/exams";
-import { score } from "../src/domain/exam";
+import { checkExam, examQuestion, score } from "../src/domain/exam";
 import { ChoiceId, Percent, QuestionId } from "../src/domain/values";
 
 // 模試（過去問を解く）の試験。問題は自作の試験用（tests/fixtures/materials/gyosei/mock）。
@@ -52,6 +52,10 @@ test("模試：本番は終わるまで正解を見せず、最後の答えで�
   assert.equal(v.remaining, 120_000);
   const a = ans(x, v.session, "t-1", "ア");
   assert.equal(a.questions[0].check, null, "本番で答え合わせを見せてしまった");
+  assert.ok(
+    !JSON.stringify(a).includes("試験用の要点"),
+    "本番で解説を見せてしまった",
+  );
   ans(x, v.session, "t-1", "イ", T + 2000); // 答えを変えた
   ans(x, v.session, "t-3", "ア", T + 3000);
   const r = x.finish(v.session, T + 60_000);
@@ -67,6 +71,11 @@ test("模試：本番は終わるまで正解を見せず、最後の答えで�
     ],
   );
   assert.equal(r.items[1].chosen, "", "答えなかった問題");
+  assert.deepEqual(
+    r.items[0].explanation?.options.map((o) => o.id),
+    ["ア", "イ", "ウ", "エ"],
+    "本番でも終わったら、全選択肢の解説を見せる（#29）",
+  );
 });
 
 test("模試：練習は答えた問題だけすぐ答え合わせし、間違えた問題だけを解き直せる", () => {
@@ -76,6 +85,11 @@ test("模試：練習は答えた問題だけすぐ答え合わせし、間違�
   const a = ans(x, v.session, "t-1", "ア");
   assert.equal(a.questions[0].check?.ok, false);
   assert.equal(a.questions[0].check?.correct, "イ");
+  assert.equal(
+    a.questions[0].check?.explanation?.point,
+    "試験用の要点。",
+    "練習で答えたら、すぐ解説も見せる（#29）",
+  );
   assert.equal(
     a.questions[1].check,
     null,
@@ -199,4 +213,18 @@ test("模試の採点：分野は正答率の低い順。値オブジェクト�
   );
   assert.throws(() => QuestionId.parse("Bad ID"));
   assert.throws(() => Percent.parse(101));
+});
+
+test("模試の解説は、選択肢と同じ記号を同じ順にすべて並べる", () => {
+  const q = examQuestion.parse(
+    JSON.parse(
+      readFileSync("tests/fixtures/materials/gyosei/mock/t1.json", "utf8"),
+    )[0],
+  );
+  assert.deepEqual(checkExam([q]), []);
+  const broken = {
+    ...q,
+    explanation: { ...q.explanation!, options: q.explanation!.options.slice(1) },
+  };
+  assert.match(checkExam([broken]).join(""), /同じ記号を同じ順/);
 });

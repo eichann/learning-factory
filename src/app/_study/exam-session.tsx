@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { InlineConfirm } from "@/components/ui/inline-confirm";
+import { Explanation } from "@/components/learning/explanation";
 import { ResultBadge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
 import { LETTERS, OptionButton } from "@/components/learning/option-button";
@@ -278,9 +279,14 @@ export function ExamSession({ session }: { session: string }) {
             {!q.check.ok && (
               <p className="font-bold">正解は「{q.check.correct}」です。</p>
             )}
-            <p className="text-sm text-ink-muted">
-              分野：{q.check.topic}・出典：{q.check.cite}
-            </p>
+            <p className="text-sm text-ink-muted">分野：{q.check.topic}</p>
+            <Explanation
+              options={q.options}
+              correct={q.check.correct}
+              chosen={q.choice}
+              explanation={q.check.explanation}
+              cite={q.check.cite}
+            />
           </div>
         )}
         <Button

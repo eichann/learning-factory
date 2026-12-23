@@ -15,6 +15,7 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { PageHeader } from "@/components/learning/page-header";
 import { Prose } from "@/components/learning/prose";
+import { Explanation } from "@/components/learning/explanation";
 import {
   date,
   device,
@@ -70,6 +71,7 @@ export function ExamResultScreen({ session }: { session: string }) {
     <Wait data={r.data} error={r.error} retry={r.retry}>
       {(x) => {
         const wrong = x.items.filter((i) => !i.ok);
+        const right = x.items.filter((i) => i.ok);
         const chapters = home.data?.chapters ?? [];
         const firstWeak = wrong
           .map((w) => chapterFor(w, chapters))
@@ -183,89 +185,102 @@ export function ExamResultScreen({ session }: { session: string }) {
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>間違えた問題（{wrong.length}問）</CardTitle>
-                {!wrong.length && (
-                  <CardDescription>全問正解です。</CardDescription>
-                )}
+                <CardTitle>間違えた問題と解説（{wrong.length}問）</CardTitle>
+                <CardDescription>
+                  {wrong.length
+                    ? "なぜその答えになるのか、ほかの選択肢はどこが違うのかを読んでから、解き直しましょう。"
+                    : "全問正解です。"}
+                </CardDescription>
               </CardHeader>
-              <CardContent>
-                <ul className="divide-y divide-line">
-                  {wrong.map((w) => {
-                    const c = chapterFor(w, chapters);
-                    return (
-                      <li key={w.id}>
-                        <details className="group">
-                          <summary className="flex min-h-tap cursor-pointer items-center gap-3 py-3">
-                            <span className="grid size-9 shrink-0 place-items-center rounded-md bg-danger-soft text-sm font-bold text-on-danger-soft tabular-nums">
-                              {w.number}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="line-clamp-2 block font-bold break-words">
-                                {w.prompt.replace(/[*_`#>]/g, "").slice(0, 80)}
-                              </span>
-                              <span className="text-sm text-ink-muted">
-                                {w.area}・{w.topic}
-                              </span>
-                            </span>
-                          </summary>
-                          <div className="flex flex-col gap-3 pb-4">
-                            <Prose className="text-sm [&>p:first-child]:mt-0">
-                              <Markdown remarkPlugins={[remarkGfm]}>
-                                {w.prompt}
-                              </Markdown>
-                            </Prose>
-                            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                              <dt className="font-bold">あなたの答え</dt>
-                              <dd>
-                                {w.chosen
-                                  ? `${w.chosen}：${w.options.find((o) => o.id === w.chosen)?.text ?? ""}`
-                                  : "未回答"}
-                              </dd>
-                              <dt className="font-bold">正解</dt>
-                              <dd>
-                                {w.correct}：
-                                {
-                                  w.options.find((o) => o.id === w.correct)
-                                    ?.text
-                                }
-                              </dd>
-                              <dt className="font-bold">出典</dt>
-                              <dd>{w.cite}</dd>
-                            </dl>
-                            {w.explanation && (
-                              <p className="text-sm">{w.explanation}</p>
-                            )}
-                            {c ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                className="self-start"
-                                onClick={() => go(`read/${c.book}/${c.id}`)}
-                              >
-                                <BookOpen aria-hidden />
-                                関係する章「{c.title}」を読む
-                              </Button>
-                            ) : (
-                              <p className="text-sm text-ink-muted">
-                                この分野の教材はまだありません。
-                              </p>
-                            )}
-                          </div>
-                        </details>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {x.items.some((i) => i.ok) && (
-                  <p className="mt-3 flex items-center gap-2 text-sm text-ink-muted">
-                    正解した問題は {x.correct}問です。
-                  </p>
-                )}
-              </CardContent>
+              {wrong.length > 0 && (
+                <CardContent>
+                  <Items items={wrong} chapters={chapters} />
+                </CardContent>
+              )}
             </Card>
+            {right.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>正解した問題の解説（{right.length}問）</CardTitle>
+                  <CardDescription>
+                    たまたま当たった問題がないか、理由を確かめておきましょう。
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Items items={right} chapters={chapters} />
+                </CardContent>
+              </Card>
+            )}
           </div>
         );
       }}
     </Wait>
+  );
+}
+
+type Item = ExamResult["items"][number];
+
+/** 問題ごとに開いて、問題文・解説・関係する章を見る */
+function Items({ items, chapters }: { items: Item[]; chapters: Chapter[] }) {
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((w) => {
+        const c = chapterFor(w, chapters);
+        return (
+          <li key={w.id}>
+            <details className="group">
+              <summary className="flex min-h-tap cursor-pointer items-center gap-3 py-3">
+                <span
+                  className={
+                    w.ok
+                      ? "grid size-9 shrink-0 place-items-center rounded-md bg-success-soft text-sm font-bold tabular-nums"
+                      : "grid size-9 shrink-0 place-items-center rounded-md bg-danger-soft text-sm font-bold text-on-danger-soft tabular-nums"
+                  }
+                >
+                  {w.number}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block font-bold break-words">
+                    {w.prompt.replace(/[*_`#>]/g, "").slice(0, 80)}
+                  </span>
+                  <span className="text-sm text-ink-muted">
+                    {w.area}・{w.topic}
+                    {!w.ok && (w.chosen ? `・あなたの答え ${w.chosen}` : "・未回答")}
+                    ・正解 {w.correct}
+                  </span>
+                </span>
+              </summary>
+              <div className="flex flex-col gap-4 pb-4">
+                <Prose className="text-sm [&>p:first-child]:mt-0">
+                  <Markdown remarkPlugins={[remarkGfm]}>{w.prompt}</Markdown>
+                </Prose>
+                <Explanation
+                  options={w.options}
+                  correct={w.correct}
+                  chosen={w.chosen}
+                  explanation={w.explanation}
+                  cite={w.cite}
+                />
+                {c ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => go(`read/${c.book}/${c.id}`)}
+                  >
+                    <BookOpen aria-hidden />
+                    関係する章「{c.title}」を読む
+                  </Button>
+                ) : (
+                  <p className="text-sm text-ink-muted">
+                    この分野の教材はまだありません。
+                  </p>
+                )}
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
