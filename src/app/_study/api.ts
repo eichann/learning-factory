@@ -16,7 +16,11 @@ export type ExamResult = ReturnType<Exams["result"]>;
 export type Summary = ReturnType<
   ReturnType<ReturnType<typeof openEvents>>["summary"]
 >;
-export type Records = { time: Summary; exams: ReturnType<Exams["finished"]> };
+export type Records = {
+  owner: boolean;
+  time: Summary;
+  exams: ReturnType<Exams["finished"]>;
+};
 
 export class Locked extends Error {}
 

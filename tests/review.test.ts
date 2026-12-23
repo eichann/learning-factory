@@ -1,11 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  feedbackLog,
   listVideos,
   openVideo,
+  progress,
   saveFeedback,
   videoFile,
 } from "../src/server/review";
@@ -157,4 +165,72 @@ test("動画フォルダの外や隠しファイル、知らない種類のフ�
     "const S1 = { id: 's1', title: '場面1 タイトル', patterns: [] };",
   );
   assert.equal(openVideo("demo-1_test", root).storyboard, false);
+});
+
+test("確認待ちは、最後に変わった工程。FB を送ると消え、作り直すとまた出る", () => {
+  const { root, dir } = fixture();
+  const at = (f: string, sec: number) =>
+    utimesSync(join(dir, f), 1_800_000_000 + sec, 1_800_000_000 + sec);
+  at("story.json", 0);
+  at("production/test.mp4", -10);
+  at("storyboard/scenes.js", 20);
+  const waiting = () => progress(root)[0].waiting;
+  assert.equal(waiting(), 2);
+  const fb = saveFeedback(
+    { name: "demo-1_test", gate: 2, note: "よい", items: [] },
+    root,
+    new Date(1_800_000_030_000),
+  );
+  utimesSync(fb.file, 1_800_000_030, 1_800_000_030);
+  assert.equal(waiting(), null);
+  assert.ok(progress(root)[0].gates[1].answered);
+  at("story.json", 40); // 台本を書き直したら、関門1からもう一度
+  assert.equal(waiting(), 1);
+  // 一部だけの書き出しは関門3、全部なら関門4
+  at("production/test.mp4", 50);
+  assert.equal(waiting(), 4);
+  writeFileSync(
+    join(dir, "production/video.js"),
+    "window.VIDEO = {only: ['c1']};",
+  );
+  assert.equal(waiting(), 3);
+  // 設定を変えただけで書き出していない古い動画は、確認待ちにしない
+  at("production/video.js", 60);
+  assert.equal(waiting(), 1);
+  // 書きかけで読めない台本があっても、ほかの動画は出る
+  mkdirSync(join(root, "broken"));
+  writeFileSync(join(root, "broken/story.json"), "{");
+  const all = progress(root);
+  assert.equal(all.length, 2);
+  assert.match(all.find((v) => v.name === "broken")!.trouble, /読めません/);
+  assert.equal(all.find((v) => v.name !== "broken")!.waiting, 1);
+});
+
+test("FB の記録を新しい順に出し、同じ種類がまた出た回数を数える", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "lf-fb-")), "fb.jsonl");
+  const line = (kind: string, date: string) =>
+    JSON.stringify({
+      date,
+      work: "w",
+      gate: "本文",
+      by: "owner",
+      kind,
+      weight: "直したい",
+      fix: "f",
+    });
+  writeFileSync(
+    file,
+    [line("a", "1"), line("b", "2"), line("a", "3"), "{壊れた行", ""].join(
+      "\n",
+    ),
+  );
+  const r = feedbackLog(file);
+  assert.equal(r.total, 3);
+  assert.equal(r.broken, 1);
+  assert.deepEqual(
+    r.items.map((i) => i.date),
+    ["3", "2", "1"],
+  );
+  assert.deepEqual(r.repeated, [{ kind: "a", n: 2 }]);
+  assert.equal(feedbackLog(file + ".none").total, 0);
 });

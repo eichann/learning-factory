@@ -411,6 +411,125 @@
   justify-content: center;
 }
 
+/* スマホの絵コンテ：1画面に1場面 */
+.flip {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 8px;
+}
+.flip .count {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--sub);
+}
+.flip h2 {
+  font-size: 18px;
+}
+.flip .plans,
+.flip .steps,
+.flip .judge,
+.flip .turn {
+  display: flex;
+  gap: 8px;
+}
+.flip .plans button,
+.flip .judge button,
+.flip .turn button {
+  flex: 1;
+}
+.flip button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.flip .plans button,
+.flip .steps button,
+.flip .reasons button {
+  font-weight: 400;
+  font-size: 14px;
+}
+.flip [aria-pressed="true"]:not(.main) {
+  background: var(--soft);
+  border-color: var(--green);
+  color: var(--green);
+  font-weight: 700;
+}
+.flip .show {
+  touch-action: pan-y;
+  margin: 0 -16px;
+}
+.flip .show .frame {
+  border-radius: 0;
+  border-width: 1px 0;
+  padding: 0;
+}
+.flip .zoom {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #fff;
+  background: rgba(12, 20, 17, 0.7);
+}
+.flip .steps button {
+  min-width: 44px;
+}
+.flip .know {
+  font-weight: 700;
+  line-height: 1.6;
+}
+.flip .say,
+.flip .plan {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--sub);
+}
+.flip .why {
+  display: grid;
+  gap: 8px;
+}
+.flip .reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.flip textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 10px;
+  border: 1px solid #aebfb5;
+  border-radius: 8px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .flip .show {
+    width: calc(75dvh * 16 / 9);
+    margin: 0 auto;
+  }
+}
+/* スマホを縦に持ったままでも、絵を横向きの全画面で見せる */
+@media (max-width: 720px) and (orientation: portrait) {
+  .playing {
+    inset: 0 auto auto 100dvw;
+    width: 100dvh;
+    height: 100dvw;
+    transform: rotate(90deg);
+    transform-origin: 0 0;
+    padding: 8px;
+    gap: 6px;
+  }
+  .playing .screen {
+    width: min(94dvh, calc((100dvw - 72px) * 16 / 9));
+  }
+  /* 絵を大きくする。読み上げの文は、閉じた画面の絵の下にある */
+  .playing .say {
+    display: none;
+  }
+}
+
 /* 関門3・4：動画 */
 .player {
   display: grid;

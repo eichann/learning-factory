@@ -212,6 +212,92 @@ export function openVideo(video: string, root = moviesRoot()) {
   };
 }
 
+/** 動画ごとに、4つの関門の今。1本が読めなくても、ほかの動画は出す */
+export function progress(root = moviesRoot()) {
+  return listVideos(root).map(({ name, title }) => {
+    try {
+      return { name, title: title || name, trouble: "", ...steps(name, root) };
+    } catch (e) {
+      const trouble =
+        e instanceof Notice ? e.message : "動画のフォルダが読めません。";
+      return { name, title: title || name, trouble, gates: [], waiting: null };
+    }
+  });
+}
+/** 最後に変わった物にまだ FB がなければ、本人の確認待ち */
+function steps(name: string, root: string) {
+  const v = openVideo(name, root),
+    dir = join(root, name);
+  const changed = (f: string) =>
+    existsSync(join(dir, f)) ? statSync(join(dir, f)).mtimeMs : 0;
+  // 一部だけの書き出しは関門3。設定を変えた後、まだ書き出していない古い動画は数えない
+  const film: Gate = onlyChapters(dir) ? 3 : 4;
+  const fresh = v.videos.find((x) => x.time >= changed("production/video.js"));
+  const made: Partial<Record<Gate, number>> = {
+    1: changed("story.json"),
+    ...(v.storyboard && { 2: changed("storyboard/scenes.js") }),
+    ...(fresh && { [film]: fresh.time }),
+  };
+  const order: Gate[] = [1, 2, 3, 4];
+  const all = order.map((gate) => {
+    const fb = v.sent
+      .filter((f) => f.startsWith(`FB_関門${gate}_`))
+      .map((f) => changed("review/" + f));
+    return {
+      gate,
+      name: gates[gate],
+      made: made[gate] ?? null,
+      answered: fb.length ? Math.max(...fb) : null,
+    };
+  });
+  const latest = all
+    .filter((g) => g.made !== null)
+    .toSorted((a, b) => b.made! - a.made! || b.gate - a.gate)[0];
+  return {
+    gates: all,
+    waiting:
+      latest && (latest.answered ?? 0) < latest.made! ? latest.gate : null,
+  };
+}
+
+const logged = z.object({
+  date: z.string(),
+  work: z.string(),
+  gate: z.string(),
+  by: z.string(),
+  kind: z.string(),
+  weight: z.string(),
+  fix: z.string(),
+});
+/** 教材の工房に残した FB と、その手当て（新しい順）。同じ種類がまた出たかも数える */
+export function feedbackLog(
+  file = process.env.LF_FEEDBACK ||
+    join(homedir(), "work/products/material-studio/feedback/log/fb.jsonl"),
+) {
+  if (!existsSync(file))
+    return { total: 0, broken: 0, repeated: [], items: [] };
+  const items: z.infer<typeof logged>[] = [];
+  let broken = 0; // 読めない行は飛ばし、何行あったかを画面に出す
+  for (const line of readFileSync(file, "utf8").split("\n").toReversed()) {
+    if (!line.trim()) continue;
+    try {
+      items.push(logged.parse(JSON.parse(line)));
+    } catch {
+      broken++;
+    }
+  }
+  const count = new Map<string, number>();
+  for (const i of items) count.set(i.kind, (count.get(i.kind) ?? 0) + 1);
+  return {
+    total: items.length,
+    broken,
+    repeated: [...count]
+      .filter(([, n]) => n > 1)
+      .map(([kind, n]) => ({ kind, n })),
+    items: items.slice(0, 30),
+  };
+}
+
 const stamp = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;

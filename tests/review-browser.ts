@@ -60,7 +60,7 @@ writeFileSync(
 );
 writeFileSync(
   join(dir, "storyboard/index.html"),
-  `<!doctype html><meta charset="utf-8"><body><p>元の絵コンテ</p><script src="scenes.js"></script></body>`,
+  `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/slow"><body><p>元の絵コンテ</p><script src="scenes.js"></script></body>`,
 );
 execFileSync("ffmpeg", [
   "-v",
@@ -124,9 +124,11 @@ async function main() {
       401,
     );
     const errors: string[] = [];
-    const pc = await browser.newPage({
-      viewport: { width: 1280, height: 860 },
-    });
+    const pc = await (
+      await browser.newContext({
+        viewport: { width: 1280, height: 860 },
+      })
+    ).newPage();
     pc.on("pageerror", (e) => errors.push(String(e)));
     pc.setDefaultTimeout(8000);
     current = pc;
@@ -186,8 +188,10 @@ async function main() {
     await pc.keyboard.press("Escape");
     assert.equal(await pc.getByRole("dialog").count(), 0);
     // 元の絵コンテ（別の文書）で選び直しても反映される
-    const frame = pc.frames().find((f) => f.url().includes("/storyboard/"))!;
-    await frame.evaluate(() => {
+    const tab = await pc.context().newPage();
+    await tab.route(/fonts\.googleapis/, (r) => r.abort());
+    await tab.goto(url + "/review-files/demo-1_test/storyboard/index.html");
+    await tab.evaluate(() => {
       const k = "mf-sb-" + location.pathname;
       localStorage.setItem(
         k,
@@ -197,6 +201,7 @@ async function main() {
         }),
       );
     });
+    await tab.close();
     await pc
       .getByRole("button", { name: "案2の①に★" })
       .and(pc.locator('[aria-pressed="true"]'))
@@ -275,6 +280,55 @@ async function main() {
       .getByRole("heading", { name: "架空の解説動画" })
       .waitFor({ timeout: 10000 });
     await shot(phone, "review-phone");
+
+    // スマホの絵コンテ：1画面に1場面。押して選び、理由を押し、横向きの全画面で見る
+    await phone.goto(url + "/review?video=demo-1_test&gate=2");
+    const flip = phone.locator(".flip");
+    await flip.waitFor({ timeout: 10000 });
+    await flip.getByRole("button", { name: "案2" }).click();
+    await flip.getByRole("button", { name: "この案がいい" }).click();
+    await flip.getByRole("button", { name: "案1" }).click();
+    await flip.getByRole("button", { name: "直したい" }).click();
+    await flip.getByRole("button", { name: "たとえが合わない" }).click();
+    await shot(phone, "review-phone-board");
+    await flip.getByRole("button", { name: /大きく見る/ }).click();
+    const wide = await phone
+      .getByRole("dialog")
+      .locator(".screen svg")
+      .boundingBox();
+    assert(wide && wide.height > 550, "横向きの全画面になっていない");
+    await phone.getByRole("button", { name: "閉じる" }).click();
+    // 途中で横に回しても、見ていた案のまま
+    const turned = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    // 外の書体が返ってこなくても、絵コンテは出る
+    await turned.route(/fonts\.googleapis/, () => {});
+    await turned.goto(url + "/review?video=demo-1_test&gate=2");
+    const second = turned
+      .locator(".plans")
+      .getByRole("button", { name: "案2" });
+    await second.click();
+    await turned.setViewportSize({ width: 844, height: 390 });
+    await turned.waitForFunction(() => innerWidth > innerHeight);
+    assert.equal(await second.getAttribute("aria-pressed"), "true");
+    await turned.close();
+    await phone.getByRole("button", { name: "まとめてAIに送る" }).click();
+    await phone.getByText("1件を保存しました").waitFor();
+    const last = saved().find((f) => f.includes("たとえが合わない")) ?? "";
+    assert.match(last, /この案を選ぶ：二つの場面 案2/);
+    assert.match(last, /案1（たとえを使う）\*\*\n  たとえが合わない/);
+
+    // 管理の画面から、確認する工程へ入れる
+    await phone.goto(url + "/admin");
+    await phone
+      .getByRole("heading", { name: "あなたの確認待ち" })
+      .waitFor({ timeout: 10000 });
+    await shot(phone, "admin-phone");
+    await phone.getByRole("link", { name: /台本/ }).first().click();
+    await phone.waitForURL(/gate=1/);
     assert.deepEqual(errors, []);
     assert(existsSync(join(dir, "story.json")));
     console.log("review browser: ok");

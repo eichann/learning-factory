@@ -46,7 +46,7 @@ export function RecordsScreen() {
         description="学んだ時間は、操作していた間だけを数えています（離れていた時間は入りません）。"
       />
       <Wait data={r.data} error={r.error} retry={r.retry}>
-        {({ time, exams }) => {
+        {({ owner, time, exams }) => {
           const days = time.heatmap.map((d) => ({
             date: d.date,
             minutes: minutes(d.seconds),
@@ -81,6 +81,11 @@ export function RecordsScreen() {
                   unit="時間"
                 />
               </StatGrid>
+              {owner && (
+                <Button asChild variant="secondary" className="self-start">
+                  <a href="/admin">工房の管理（動画・教材の確認）</a>
+                </Button>
+              )}
               <Card>
                 <CardHeader>
                   <CardTitle>学習の暦</CardTitle>

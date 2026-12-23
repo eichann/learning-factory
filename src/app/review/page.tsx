@@ -3,7 +3,17 @@
 // FB は場所ごとに書きため、最後にまとめて動画フォルダへ保存する（AI は会話の中で読む）。
 import "../study.css";
 import "./review.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { post } from "./api";
+import { Frame, MARKS, Play, type BoardWindow, type RawScene } from "./board";
+import { Flip } from "./flip";
 import type { listVideos, openVideo, saveFeedback } from "../../server/review";
 
 type Video = ReturnType<typeof openVideo>;
@@ -23,23 +33,12 @@ const gateNames: Record<Gate, string> = {
 };
 const empty: Draft = { items: [], note: "" };
 
-async function post<T>(command: object): Promise<T> {
-  const r = await fetch("/api/review", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-learning": "1" },
-    body: JSON.stringify(command),
-  });
-  if (r.status === 401)
-    throw Error("このページは、学習アプリを開いている端末から使ってください。");
-  const data = await r.json();
-  if (!r.ok) throw Error(data.error);
-  return data;
-}
 const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const store = (name: string, gate: Gate) => `lf-review:${name}:${gate}`;
-const sbPath = (name: string) =>
-  `/review-files/${encodeURIComponent(name)}/storyboard/index.html`;
+const sbBase = (name: string) =>
+  `/review-files/${encodeURIComponent(name)}/storyboard/`;
+const sbPath = (name: string) => sbBase(name) + "index.html";
 
 // 絵コンテHTMLが localStorage に残す選択（★と「この案を選ぶ」）を文にする。
 function storyboardPicks(name: string, scenes: Scene[]) {
@@ -88,7 +87,11 @@ export default function Review() {
       try {
         const l = await post<ReturnType<typeof listVideos>>({ type: "list" });
         setList(l);
-        const want = new URLSearchParams(location.search).get("video");
+        const query = new URLSearchParams(location.search);
+        const want = query.get("video"),
+          at = Number(query.get("gate"));
+        const gates: Gate[] = [1, 2, 3, 4];
+        setGate(gates.find((g) => g === at) ?? 1);
         const first = l.find((v) => v.name === want) ?? l[0];
         if (first) await open(first.name);
       } catch (e) {
@@ -196,7 +199,7 @@ export default function Review() {
             ))}
           </select>
         </label>
-        <a href="/">今日やることへ戻る</a>
+        <a href="/admin">工房の管理へ</a>
       </header>
       {video && (
         <nav className="gates" aria-label="関門">
@@ -240,6 +243,8 @@ export default function Review() {
                 video={video}
                 setScenes={setScenes}
                 add={add}
+                write={write}
+                remove={remove}
                 draft={draft}
                 repick={() => setTick((t) => t + 1)}
               />
@@ -420,45 +425,34 @@ function Script({
   );
 }
 
-// movie-factory の絵コンテ（scenes.js）の中身。枠の中で読み込み、コマの絵はその関数で描く
-type Panel = (t: number, still: boolean) => string;
-type RawScene = {
-  id: string;
-  title: string;
-  beats: { know: string; say: string }[];
-  patterns: {
-    name: string;
-    dim?: string;
-    idea?: string;
-    notes?: string[];
-    panels: Panel[];
-  }[];
-};
-type BoardWindow = Window & { SCENES?: RawScene[]; C?: { paper: string } };
-const MARKS = "①②③④⑤⑥⑦⑧⑨";
-
-function Frame({ body, paper }: { body: string; paper: string }) {
-  return (
-    <svg
-      viewBox="0 0 1280 720"
-      role="img"
-      dangerouslySetInnerHTML={{
-        __html: `<rect width="1280" height="720" fill="${paper}"/>${body}`,
-      }}
-    />
+// 絵コンテは、机では案を並べて比べ、スマホでは1画面に1場面ずつめくる
+// 横に回したスマホも同じ見せ方のままにする（幅だけで分けると、回した時に場面1へ戻ってしまう）
+const narrow = "(max-width: 720px), (pointer: coarse) and (max-height: 500px)";
+const usePhone = () =>
+  useSyncExternalStore(
+    (f) => {
+      const m = matchMedia(narrow);
+      m.addEventListener("change", f);
+      return () => m.removeEventListener("change", f);
+    },
+    () => matchMedia(narrow).matches,
+    () => false,
   );
-}
 
 function Storyboard({
   video,
   setScenes,
   add,
+  write,
+  remove,
   draft,
   repick,
 }: {
   video: Video;
   setScenes: (s: Scene[]) => void;
   add: Add;
+  write: (key: string, where: string, text: string) => void;
+  remove: (key: string) => void;
   draft: Draft;
   repick: () => void;
 }) {
@@ -483,13 +477,17 @@ function Storyboard({
     return () => removeEventListener("storage", load);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  const phone = usePhone();
+  const save = (next: Record<string, boolean>) => {
+    localStorage.setItem(key, JSON.stringify(next));
+    setPicks(next);
+    repick();
+  };
   const toggle = (k: string) => {
     const next = { ...picks };
     if (next[k]) delete next[k];
     else next[k] = true;
-    localStorage.setItem(key, JSON.stringify(next));
-    setPicks(next);
-    repick();
+    save(next);
   };
   if (!video.storyboard)
     return (
@@ -512,25 +510,41 @@ function Storyboard({
   };
   return (
     <div className="board">
-      {/* 絵コンテの関数を読み込むためだけの枠（見せない） */}
+      {/* 絵コンテの関数を読み込むためだけの枠（見せない）。元のページごと読むと、外の書体が遅い時に全部待たされる */}
       <iframe
         title="絵コンテの読み込み"
         className="loader"
-        src={sbPath(video.name)}
+        srcDoc={["kit.js", "scenes.js"]
+          .map((f) => `<script src="${sbBase(video.name)}${f}"></script>`)
+          .join("")}
         onLoad={(e) => read(e.currentTarget)}
         aria-hidden="true"
         tabIndex={-1}
       />
-      <p className="hint">
-        場面ごとに案を並べています。▶で動きを確かめ、良いコマに★、良い案に「この案を選ぶ」。{" "}
-        <a href={sbPath(video.name)} target="_blank" rel="noreferrer">
-          元の絵コンテを開く
-        </a>
-      </p>
+      {phone && raw.length > 0 && (
+        <Flip
+          key={video.name}
+          scenes={raw}
+          paper={paper}
+          picks={picks}
+          save={save}
+          text={(k) => draft.items.find((i) => i.key === k)?.text}
+          write={write}
+          remove={remove}
+        />
+      )}
+      {!phone && (
+        <p className="hint">
+          場面ごとに案を並べています。▶で動きを確かめ、良いコマに★、良い案に「この案を選ぶ」。{" "}
+          <a href={sbPath(video.name)} target="_blank" rel="noreferrer">
+            元の絵コンテを開く
+          </a>
+        </p>
+      )}
       {raw.length === 0 && (
         <p className="empty">絵コンテを読み込んでいます。</p>
       )}
-      {raw.length > 0 && (
+      {!phone && raw.length > 0 && (
         <nav className="jump" aria-label="場面">
           {raw.map((s) => (
             <a key={s.id} href={"#sb-" + s.id}>
@@ -539,80 +553,81 @@ function Storyboard({
           ))}
         </nav>
       )}
-      {raw.map((sc, si) => (
-        <section key={sc.id} id={"sb-" + sc.id} className="sbscene">
-          <h2>{sc.title}</h2>
-          <ol className="knows">
-            {sc.beats.map((b, k) => (
-              <li key={k}>
-                <span className="mk">{MARKS[k]}</span>
-                <b>{b.know}</b>
-                <small>{b.say}</small>
-              </li>
-            ))}
-          </ol>
-          {sc.patterns.map((pt, pi) => {
-            const id = `${sc.id}-${pi + 1}`;
-            const fbKey = `scene:${id}`;
-            const writing = draft.items.some((x) => x.key === fbKey);
-            const chosen = !!picks["dir:" + id];
-            return (
-              <article key={id} className={chosen ? "pattern on" : "pattern"}>
-                <header>
-                  <div>
-                    <h3>
-                      案{pi + 1}　{pt.name}
-                    </h3>
-                    {pt.idea && <p>{pt.idea}</p>}
-                  </div>
-                  <div className="acts">
-                    <button onClick={() => setPlay({ s: si, p: pi, k: 0 })}>
-                      ▶ 再生
-                    </button>
-                    <button
-                      className={chosen ? "main" : ""}
-                      aria-pressed={chosen}
-                      onClick={() => toggle("dir:" + id)}
-                    >
-                      {chosen ? "選んだ案" : "この案を選ぶ"}
-                    </button>
-                    <button
-                      disabled={writing}
-                      onClick={() =>
-                        add(fbKey, `${sc.title} 案${pi + 1}（${pt.name}）`)
-                      }
-                    >
-                      {writing ? "FBを書いています" : "FBを書く"}
-                    </button>
-                  </div>
-                </header>
-                <ol className="panels">
-                  {pt.panels.map((f, k) => {
-                    const pk = `${id}:${k}`;
-                    return (
-                      <li key={k} className={picks[pk] ? "star" : ""}>
-                        <button
-                          className="frame"
-                          aria-pressed={!!picks[pk]}
-                          aria-label={`案${pi + 1}の${MARKS[k]}に★`}
-                          onClick={() => toggle(pk)}
-                        >
-                          <Frame body={f(1, true)} paper={paper} />
-                          <span className="badge">★</span>
-                        </button>
-                        <p>
-                          <span className="mk">{MARKS[k]}</span>
-                          {pt.notes?.[k]}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </article>
-            );
-          })}
-        </section>
-      ))}
+      {!phone &&
+        raw.map((sc, si) => (
+          <section key={sc.id} id={"sb-" + sc.id} className="sbscene">
+            <h2>{sc.title}</h2>
+            <ol className="knows">
+              {sc.beats.map((b, k) => (
+                <li key={k}>
+                  <span className="mk">{MARKS[k]}</span>
+                  <b>{b.know}</b>
+                  <small>{b.say}</small>
+                </li>
+              ))}
+            </ol>
+            {sc.patterns.map((pt, pi) => {
+              const id = `${sc.id}-${pi + 1}`;
+              const fbKey = `scene:${id}`;
+              const writing = draft.items.some((x) => x.key === fbKey);
+              const chosen = !!picks["dir:" + id];
+              return (
+                <article key={id} className={chosen ? "pattern on" : "pattern"}>
+                  <header>
+                    <div>
+                      <h3>
+                        案{pi + 1}　{pt.name}
+                      </h3>
+                      {pt.idea && <p>{pt.idea}</p>}
+                    </div>
+                    <div className="acts">
+                      <button onClick={() => setPlay({ s: si, p: pi, k: 0 })}>
+                        ▶ 再生
+                      </button>
+                      <button
+                        className={chosen ? "main" : ""}
+                        aria-pressed={chosen}
+                        onClick={() => toggle("dir:" + id)}
+                      >
+                        {chosen ? "選んだ案" : "この案を選ぶ"}
+                      </button>
+                      <button
+                        disabled={writing}
+                        onClick={() =>
+                          add(fbKey, `${sc.title} 案${pi + 1}（${pt.name}）`)
+                        }
+                      >
+                        {writing ? "FBを書いています" : "FBを書く"}
+                      </button>
+                    </div>
+                  </header>
+                  <ol className="panels">
+                    {pt.panels.map((f, k) => {
+                      const pk = `${id}:${k}`;
+                      return (
+                        <li key={k} className={picks[pk] ? "star" : ""}>
+                          <button
+                            className="frame"
+                            aria-pressed={!!picks[pk]}
+                            aria-label={`案${pi + 1}の${MARKS[k]}に★`}
+                            onClick={() => toggle(pk)}
+                          >
+                            <Frame body={f(1, true)} paper={paper} />
+                            <span className="badge">★</span>
+                          </button>
+                          <p>
+                            <span className="mk">{MARKS[k]}</span>
+                            {pt.notes?.[k]}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </article>
+              );
+            })}
+          </section>
+        ))}
       {play && raw[play.s] && (
         <Play
           scene={raw[play.s]}
@@ -623,75 +638,6 @@ function Storyboard({
           close={() => setPlay(null)}
         />
       )}
-    </div>
-  );
-}
-
-// 案を大きく再生する。1コマ約2.5秒で動き、▶次 で次の一言へ
-function Play({
-  scene,
-  pattern,
-  step,
-  paper,
-  go,
-  close,
-}: {
-  scene: RawScene;
-  pattern: number;
-  step: number;
-  paper: string;
-  go: (k: number) => void;
-  close: () => void;
-}) {
-  const pt = scene.patterns[pattern];
-  const [t, setT] = useState(0);
-  const [run, setRun] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const start = performance.now();
-    const tickf = () => {
-      const u = Math.min(1, (performance.now() - start) / 2500);
-      setT(u);
-      if (u < 1) raf = requestAnimationFrame(tickf);
-    };
-    raf = requestAnimationFrame(tickf);
-    return () => cancelAnimationFrame(raf);
-  }, [step, run]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-      if (e.key === "ArrowRight" && step < pt.panels.length - 1) go(step + 1);
-      if (e.key === "ArrowLeft" && step > 0) go(step - 1);
-    };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [step, pt, go, close]);
-  const last = pt.panels.length - 1;
-  return (
-    <div
-      className="playing"
-      role="dialog"
-      aria-label={`${scene.title} 案${pattern + 1}の再生`}
-    >
-      <div className="screen">
-        <Frame body={pt.panels[step](t, false)} paper={paper} />
-      </div>
-      <p className="say">
-        <span className="mk">{MARKS[step]}</span>
-        {scene.beats[step]?.say}
-      </p>
-      <div className="ctl">
-        <button disabled={step === 0} onClick={() => go(step - 1)}>
-          ◀ 前
-        </button>
-        <button onClick={() => setRun((r) => r + 1)}>もう一度</button>
-        <button disabled={step === last} onClick={() => go(step + 1)}>
-          次 ▶
-        </button>
-        <button className="main" onClick={close}>
-          閉じる
-        </button>
-      </div>
     </div>
   );
 }

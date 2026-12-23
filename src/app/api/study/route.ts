@@ -8,7 +8,7 @@ import { openStudy } from "../../../server/study";
 import { eventInput, openEvents } from "../../../server/events";
 import { attemptInput } from "../../../domain/goal";
 import { answerInput, openExams, startInput } from "../../../server/exams";
-import { CourseId, SessionId } from "../../../domain/values";
+import { CourseId, OWNER, SessionId } from "../../../domain/values";
 
 const id = z.string().regex(/^[a-z0-9-]+$/);
 const command = z.discriminatedUnion("type", [
@@ -126,6 +126,7 @@ export async function POST(req: Request) {
           return exams.result(cmd.session);
         case "records":
           return {
+            owner: auth.learner === OWNER,
             time: events.summary(now, cmd.book),
             exams: exams
               .finished(now - 90 * 86_400_000)
