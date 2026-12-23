@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fafbf8">
+  <link rel="icon" href="data:,">
+  <title>行政手続法 第2章 — 動画と本文で学ぶ（見本）</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/lesson.css">
+  <script src="data.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移る</a>
+  <div id="app" data-view="home" data-mode="watch">
+    <header class="topbar">
+      <button class="btn ghost" id="to-home" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>章の頭</button>
+      <p class="mode-chip" id="mode-chip" aria-live="polite"></p>
+      <button class="btn secondary" id="open-goals" type="button">ゴール</button>
+    </header>
+    <main id="main">
+      <section id="home" aria-labelledby="home-title"></section>
+      <div id="lesson">
+        <div class="watch-col">
+          <div id="player" class="lp" data-size="full"></div>
+          <nav class="dock" id="dock" aria-label="再生の操作"></nav>
+          <div class="now" id="now" aria-live="polite"></div>
+          <nav class="toc" id="toc" aria-label="目次"></nav>
+          <section class="side-goals" id="side-goals" aria-label="ゴールの進み"></section>
+          <div id="back-chip" hidden></div>
+          <div id="quiz-layer" hidden></div>
+        </div>
+        <article class="article prose" id="article" aria-label="本文"></article>
+      </div>
+    </main>
+  </div>
+  <div id="sheet-root" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

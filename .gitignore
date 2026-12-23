@@ -15,3 +15,6 @@ docs/*
 STATUS.md
 IMPLEMENTATION_PLAN.md
 .claude/worktrees/
+# 動画教材の見本：動画と画面写しは Git に入れない
+demo/lesson/media/
+demo/lesson/shots/
