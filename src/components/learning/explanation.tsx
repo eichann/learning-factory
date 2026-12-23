@@ -2,6 +2,10 @@ import * as React from "react";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/** 印で正誤を出しているので、本文の頭の「正解です。」「誤りです。」は繰り返さない */
+const withoutVerdict = (why: string) =>
+  why.replace(/^(正解|誤り|正しい|誤った記述)です[。、]\s*/, "") || why;
+
 type Option = { id: string; text: string };
 type Explained = {
   point: string;
@@ -81,7 +85,7 @@ export function Explanation({
                     {mine && <span>（あなたの答え）</span>}
                   </p>
                   <p className="mt-1 line-clamp-2 text-ink-muted">{text}</p>
-                  <p className="mt-1">{o.why}</p>
+                  <p className="mt-1">{withoutVerdict(o.why)}</p>
                 </div>
               </li>
             );
