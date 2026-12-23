@@ -125,6 +125,7 @@ export const valueObjects = [
   "ExamId",
   "QuestionId",
   "SessionId",
+  "LearnerId",
   "ChoiceId",
   "ContentVersion",
   "Digest",

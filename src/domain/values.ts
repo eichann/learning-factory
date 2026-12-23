@@ -20,6 +20,11 @@ export type ExamId = z.infer<typeof ExamId>;
 /** 問題の番号。教材の中で一意で、使い回さない（契約 I3） */
 export const QuestionId = slug.brand<"QuestionId">();
 export type QuestionId = z.infer<typeof QuestionId>;
+/** 学ぶ人の番号。記録はすべてこの番号で分ける。作るのは本人の確認（server/access.ts）だけ */
+export const LearnerId = slug.brand<"LearnerId">();
+export type LearnerId = z.infer<typeof LearnerId>;
+/** この機械の持ち主。人ごとに分ける前の記録は、全部この人のもの */
+export const OWNER = LearnerId.parse("owner");
 /** 模試を1回受けた記録の番号。端末で作る（送り直しで二重にならない） */
 export const SessionId = z.uuid().brand<"SessionId">();
 export type SessionId = z.infer<typeof SessionId>;

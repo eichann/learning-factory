@@ -1,3 +1,4 @@
+import { OWNER } from "../src/domain/values";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -196,7 +197,7 @@ test("I1 学習の記録は書き換えも削除もできない", () => {
 test("I2 回答は回答した時の問題の版を指し、問題を直して登録し直しても変わらない", () => {
   const { db, m, edit } = setup();
   register(db, m());
-  const s = openStudy(db, () => library(db, "unused"));
+  const s = openStudy(db, () => library(db, "unused"))(OWNER);
   const n = s.next("diagnosis", Date.parse("2026-12-22T03:00:00Z"))!;
   const before = published(db)[0];
   const old = before.questions.find((q) => q.id === n.question.id)!;
@@ -285,17 +286,33 @@ test("I4・I5 教材の表に書くのは登録の1ファイルだけ、読む�
 test("学習の出題は資格ごとに分けられ、診断の残りは全体を超えない", () => {
   const { db, m } = setup();
   register(db, m());
-  const s = openStudy(db, () => library(db, "x"));
+  const s = openStudy(db, () => library(db, "x"))(OWNER);
   const q = s.next("diagnosis", Date.now(), undefined, "gyosei")!;
   assert.equal(q.book, "gyosei");
-  assert.ok(q.left >= 1 && q.left <= q.total, `残り ${q.left} / 全体 ${q.total}`);
+  assert.ok(
+    q.left >= 1 && q.left <= q.total,
+    `残り ${q.left} / 全体 ${q.total}`,
+  );
   assert.equal(s.next("diagnosis", Date.now(), undefined, "nothing"), null);
   assert.equal(s.home(Date.now(), "nothing").chapters.length, 0);
 });
 
 test("I8 差し込みは行の頭だけを読み、コードの中の :: は差し込みにしない", async () => {
   const { embeds, segments } = await import("../src/domain/embeds");
-  const md = "前\n\n::quiz[a-1]\n\n```\n::quiz[not-me]\n```\n::video[v]{10 20}\n文 ::figure[x] の途中\n::unknown[z]";
-  assert.deepEqual(embeds(md).map((e) => [e.kind, e.name, e.options]), [["quiz", "a-1", ""], ["video", "v", "10 20"], ["unknown", "z", ""]]);
-  assert.deepEqual(segments(md).map((s) => (s.type === "embed" ? s.kind + ":" + s.name : "md")), ["md", "quiz:a-1", "md", "video:v", "md"]);
+  const md =
+    "前\n\n::quiz[a-1]\n\n```\n::quiz[not-me]\n```\n::video[v]{10 20}\n文 ::figure[x] の途中\n::unknown[z]";
+  assert.deepEqual(
+    embeds(md).map((e) => [e.kind, e.name, e.options]),
+    [
+      ["quiz", "a-1", ""],
+      ["video", "v", "10 20"],
+      ["unknown", "z", ""],
+    ],
+  );
+  assert.deepEqual(
+    segments(md).map((s) =>
+      s.type === "embed" ? s.kind + ":" + s.name : "md",
+    ),
+    ["md", "quiz:a-1", "md", "video:v", "md"],
+  );
 });

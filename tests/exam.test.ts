@@ -1,3 +1,4 @@
+import { OWNER } from "../src/domain/values";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +19,7 @@ function setup() {
   const d = database(join(root, "data"));
   const m = () => readMaterials(join(root, "m"));
   register(d, m());
-  const x = openExams(d, () => library(d, join(root, "m")));
+  const x = openExams(d, () => library(d, join(root, "m")))(OWNER);
   return { d, x, root, m };
 }
 const id = () => crypto.randomUUID();
@@ -224,7 +225,10 @@ test("模試の解説は、選択肢と同じ記号を同じ順にすべて並�
   assert.deepEqual(checkExam([q]), []);
   const broken = {
     ...q,
-    explanation: { ...q.explanation!, options: q.explanation!.options.slice(1) },
+    explanation: {
+      ...q.explanation!,
+      options: q.explanation!.options.slice(1),
+    },
   };
   assert.match(checkExam([broken]).join(""), /同じ記号を同じ順/);
 });

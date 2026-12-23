@@ -1,3 +1,4 @@
+import { OWNER } from "../src/domain/values";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { library } from "../src/server/content/read";
 function boot(dir: string, root = "tests/fixtures/materials") {
   const d = database(dir);
   register(d, readMaterials(root));
-  return { d, study: openStudy(d, () => library(d, root)) };
+  return { d, study: openStudy(d, () => library(d, root))(OWNER) };
 }
 
 const now = Date.parse("2026-12-22T03:00:00Z");

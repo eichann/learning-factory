@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { readFileSync } from "node:fs";
 import { openStore } from "../../server/store";
-import { access, failure } from "../../server/access";
+import { ownerAccess, failure } from "../../server/access";
 import { answerInput } from "../../domain/review";
 import { workspace } from "../../server/workspace";
 import { request, digest } from "../../server/consent";
@@ -39,7 +39,7 @@ function connect() {
 }
 let connection: ReturnType<typeof connect>;
 export async function GET(req: Request) {
-  if (!access(req) || req.headers.get("sec-fetch-site") === "cross-site")
+  if (!ownerAccess(req) || req.headers.get("sec-fetch-site") === "cross-site")
     return new Response(null, { status: 401 });
   try {
     const params = new URL(req.url).searchParams;
@@ -63,7 +63,7 @@ export async function GET(req: Request) {
   }
 }
 export async function POST(req: Request) {
-  const auth = access(req);
+  const auth = ownerAccess(req);
   if (!auth) return new Response(null, { status: 401 });
   try {
     const { store, library } = (connection ??= connect());

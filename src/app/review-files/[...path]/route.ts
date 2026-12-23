@@ -1,14 +1,14 @@
 // 確認ページの中で、movie-factory の絵コンテ（HTML）と動画を開くための受け口。
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
-import { access } from "../../../server/access";
+import { ownerAccess } from "../../../server/access";
 import { videoFile } from "../../../server/review";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
-  if (!access(req) || req.headers.get("sec-fetch-site") === "cross-site")
+  if (!ownerAccess(req) || req.headers.get("sec-fetch-site") === "cross-site")
     return new Response(null, { status: 401 });
   let f: ReturnType<typeof videoFile>;
   try {

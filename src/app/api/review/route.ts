@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { access, failure } from "../../../server/access";
+import { ownerAccess, failure } from "../../../server/access";
 import {
   feedback,
   listVideos,
@@ -14,7 +14,7 @@ const command = z.discriminatedUnion("type", [
 ]);
 
 export async function POST(req: Request) {
-  const auth = access(req);
+  const auth = ownerAccess(req);
   if (!auth) return new Response(null, { status: 401 });
   try {
     const cmd = command.parse(await req.json());

@@ -13,7 +13,9 @@ export type Reading = ReturnType<Study["read"]>;
 export type ExamList = ReturnType<Exams["list"]>;
 export type ExamView = ReturnType<Exams["view"]>;
 export type ExamResult = ReturnType<Exams["result"]>;
-export type Summary = ReturnType<ReturnType<typeof openEvents>["summary"]>;
+export type Summary = ReturnType<
+  ReturnType<ReturnType<typeof openEvents>>["summary"]
+>;
 export type Records = { time: Summary; exams: ReturnType<Exams["finished"]> };
 
 export class Locked extends Error {}

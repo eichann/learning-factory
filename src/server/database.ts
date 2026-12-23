@@ -5,6 +5,7 @@ import { z } from "zod";
 import { draft, type Grounded } from "../domain/question";
 import { sample, questions, lesson } from "./sample";
 import { contentTables } from "./content/schema";
+import { OWNER } from "../domain/values";
 export const book = z.object({
   id: z.string(),
   title: z.string(),
@@ -29,10 +30,24 @@ export const card = z.object({
   last: z.string(),
   seen: z.int(),
 });
+/** 記録の表に「誰の記録か」を足す。前からある行は持ち主のものになる（行は書き換えない。I1） */
+export function addLearner({ db, transaction }: Database, table: string) {
+  transaction(() => {
+    if (!hasLearner(db, table))
+      db.exec(
+        `ALTER TABLE ${table} ADD COLUMN learner TEXT NOT NULL DEFAULT '${OWNER}'`,
+      );
+  });
+}
+export const hasLearner = (db: DatabaseSync, table: string) =>
+  !!db
+    .prepare("SELECT 1 FROM pragma_table_info(?) WHERE name='learner'")
+    .get(table);
 export function database(root: string) {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(root, "study.sqlite"));
   db.exec(`PRAGMA foreign_keys=ON;
+PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS books(id TEXT PRIMARY KEY,title TEXT,subject TEXT,count INTEGER,position INTEGER DEFAULT 1,version INTEGER DEFAULT 1,asOf TEXT,file TEXT,updated INTEGER);
 CREATE TABLE IF NOT EXISTS pages(book TEXT REFERENCES books ON DELETE CASCADE,page INTEGER,text TEXT,state TEXT,PRIMARY KEY(book,page));
 CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY,book TEXT REFERENCES books ON DELETE CASCADE,item TEXT,body TEXT,model TEXT,instruction INTEGER DEFAULT 1,status TEXT CHECK(status IN ('accepted','pending','excluded')),stage INTEGER DEFAULT 0,due INTEGER DEFAULT 0,priority INTEGER DEFAULT 0,last TEXT DEFAULT '',seen INTEGER DEFAULT 0);

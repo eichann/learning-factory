@@ -86,7 +86,10 @@ export async function POST(req: Request) {
   const auth = access(req);
   if (!auth) return new Response(null, { status: 401 });
   try {
-    const { study: s, events, exams } = connect(),
+    const app = connect(),
+      s = app.study(auth.learner),
+      events = app.events(auth.learner),
+      exams = app.exams(auth.learner),
       now = Date.now(),
       cmd = command.parse(await req.json());
     const run = () => {
